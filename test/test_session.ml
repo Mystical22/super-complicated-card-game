@@ -165,6 +165,13 @@ let card_tests =
         let g = game 2 |> hand 1 [ "4C" ] |> hand 2 [ "2D" ] in
         let g = { g with game = State.onto_discard (card "KS") g.game } in
         hand_is 1 [] (g |> act 1 (play "4C") |> act 2 (play "2D")));
+    t "Reversify cancels a card and takes it, but not attacks" (fun () ->
+        let g = game 2 |> hand 1 [ "QS"; "4S" ] |> hand 2 [ "3D" ] in
+        refuse 2 (play "3D") (act 1 (play "4S" ~on:2) g);
+        let g = g |> act 1 (play "QS" ~on:2) |> act 2 (play "3D") in
+        hand_is 1 [ "4S" ] g;
+        hand_is 2 [ "QS" ] g;
+        assert_equal (cards [ "3D" ]) g.game.discard);
     t "Obtain Attacker: lose a life, keep the attacking card" (fun () ->
         let g = game 2 |> hand 1 [ "4S" ] |> hand 2 [ "9D" ] in
         let g = g |> act 1 (play "4S" ~on:2) |> act 2 (play "9D") in

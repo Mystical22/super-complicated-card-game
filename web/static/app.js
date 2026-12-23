@@ -94,6 +94,7 @@ async function send(cmd) {
   clearTimeout(autoTimer);
   autoTimer = null;
   try {
+    fresh = [];
     await post("/api/do", { ...seat, ...cmd });
     selected = null;
   } catch (e) {
@@ -173,6 +174,7 @@ const nameOf = (id) => {
 };
 const Name = (id) => { const n = nameOf(id); return n === "you" ? "You" : n; };
 
+let fresh = [];             // codes of cards that just arrived in your hand
 let hurt = new Map();       // player id -> "hurt" | "healed" for one render
 function update(next) {
   const before = view && view.game;
@@ -183,6 +185,19 @@ function update(next) {
   if (g) {
     deadline = g.secondsLeft === null ? null : Date.now() + g.secondsLeft * 1000;
     if (before) {
+      // Matching from the right, since new cards are added on the left.
+      const old = before.hand.map((c) => c.card);
+      const gained = g.hand.map((c) => c.card).reverse().filter((c) => {
+        const at = old.indexOf(c);
+        if (at < 0) return true;
+        old.splice(at, 1);
+        return false;
+      });
+      if (gained.length) fresh = gained;
+      fresh = fresh.filter((c) => g.hand.some((x) => x.card === c));
+      if (g.log[0] && gained.length === 1 && g.log[0].n > before.log[0].n && g.log[0].text === `${me(g).name} reversed the action and took the card!`) {
+        flash(`Cancelled! You took ${CARDS(gained[0]).name} (${rankOf(gained[0])}${suitOf(gained[0])}).`);
+      }
       for (const p of g.players) {
         const old = before.players.find((x) => x.id === p.id);
         if (old && p.lives < old.lives) hurt.set(p.id, "hurt");
@@ -193,6 +208,7 @@ function update(next) {
     }
     // Keep the picked card only while it's still in the same place.
     if (selected && (!g.hand[selected.index] || g.hand[selected.index].card !== selected.code)) selected = null;
+    if (!before) fresh = [];
   } else {
     selected = null;
     showLog = false;
@@ -530,13 +546,15 @@ function handRow(g, mine) {
   const n = g.hand.length;
   const choosing = g.myMove;
   const discarding = g.phase === "round_end" && g.excess > 0;
+  const unmarked = [...fresh];
+  const isNew = (code) => { const i = unmarked.indexOf(code); if (i >= 0) unmarked.splice(i, 1); return i >= 0; };
   return h("div", { class: "hand", vars: { "--n": n }, role: "group", "aria-label": "Your hand" },
     n ? g.hand.map((c, index) => {
       const usable = choosing && (discarding || c.solo || c.targets.length > 0);
       const on = selected && selected.index === index;
       return cardFace(c.card, {
         key: `card${index}`, pressed: on,
-        cls: [usable && "usable", choosing && !usable && "idle", on && "picked"].filter(Boolean).join(" "),
+        cls: [usable && "usable", choosing && !usable && "idle", on && "picked", isNew(c.card) && "fresh"].filter(Boolean).join(" "),
         onclick: () => { selected = on ? null : { code: c.card, index }; render(); },
       });
     }) : h("p", { class: "hint" }, "Your hand is empty. You'll draw at the start of the next round."));

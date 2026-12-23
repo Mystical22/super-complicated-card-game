@@ -99,8 +99,8 @@ let can_counter (c : card) (bw : State.block_type) : bool =
   | State.ByAttack -> card_type_of_card c = BasicAttack
 
 let counter_name : State.block_type -> string = function
-  | State.ByBlock -> "Block"
-  | State.ByAttack -> "Attack"
+  | State.ByBlock -> "a Block"
+  | State.ByAttack -> "an Attack"
 
 let alive_other_players (actor_id : int) (s : State.t) : int list =
   List.filter_map
@@ -503,6 +503,13 @@ let resolve (actor_id : int) (action : Turn.t) (target_id : int option)
                            card!"
                           actor_id )
                 | _ -> Error "Someone already took the attacking card.")
+            | Turn.Play c
+              when List.mem (card_type_of_card c)
+                     [ Special Reversify; Special SayNo ] ->
+                Error
+                  (if card_type_of_card c = Special Reversify then
+                     "Reversify doesn't work on attacks."
+                   else "Say No doesn't work on attacks.")
             | Turn.Play c ->
                 if attacker_unblockable then
                   Error
@@ -531,7 +538,7 @@ let resolve (actor_id : int) (action : Turn.t) (target_id : int option)
                   else
                     Error
                       (Printf.sprintf
-                         "You can only play a %s card in response to this \
+                         "You can only play %s card in response to this \
                           attack, or Pass to take the damage."
                          (counter_name p.State.block_with))
             | Turn.Pass ->

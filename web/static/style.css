@@ -162,6 +162,7 @@ h1 { font: 600 clamp(1.35rem, 5.4vw, 2rem)/1.1 "Display", sans-serif; color: #ff
 .hand .card + .card { margin-left: min(8px, calc((100% - var(--card-w)) / (var(--n) - 1) - var(--card-w))); }
 .hand .card:hover, .hand .card:focus-visible { transform: translateY(-10px); z-index: 2; }
 .hand .card.picked { transform: translateY(-14px); z-index: 3; box-shadow: 0 0 0 5px var(--gold), 0 6px 14px rgb(0 0 0 / .4); }
+.hand .card.fresh::before { content: "new"; position: absolute; z-index: 2; top: -21px; left: 50%; transform: translateX(-50%); font: 600 15px/1 "Display", sans-serif; padding: 4px 9px 5px; border: 2px solid var(--ink); border-radius: 8px; background: var(--gold); color: var(--ink); }
 .hand .card.idle { filter: saturate(.3) brightness(.8); }
 .hint { opacity: .9; }
 
