@@ -124,6 +124,9 @@ let options_for id (s : Session.t) (c : Types.card) : Yojson.Safe.t =
         if
           s.game.pending <> None || s.game.pending_dmg <> None
           || s.game.pending_sayno <> None
+          (* a card that works alone ignores a target; only a King has both *)
+          || (Result.is_ok solo
+             && Rules.card_type_of_card c <> Special HealOrDoubleAttack)
         then ids []
         else ids targets );
       ("why", `String why);

@@ -234,7 +234,6 @@ function cardFace(code, opts = {}) {
     onclick: opts.onclick,
     "data-key": opts.key,
     "aria-pressed": opts.onclick ? String(!!opts.pressed) : null,
-    vars: { "--panel": PANELS[code] },
     "aria-label": `${info.name}, ${rankOf(code)} ${suitOf(code)}. ${info.full}`,
   },
   h("span", { class: "paper" },

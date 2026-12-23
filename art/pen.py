@@ -7,12 +7,13 @@ shading, so all the cards look inked by one hand. Coordinates are on a
 import math
 import re
 
-INK = "#2b2730"
-CREAM, WHITE, STEEL = "#fff3d9", "#ffffff", "#dfe7f0"
-RED, PINK, YELLOW, ORANGE = "#e5533f", "#f59ab2", "#ffd34a", "#f7993c"
-GREEN, FOREST, TEAL, BLUE = "#8cc665", "#3f9164", "#45b5a6", "#5b9be0"
-NAVY, PURPLE, BROWN, TAN = "#42519f", "#8f74cf", "#a66a43", "#e6b57c"
-GREY, SLATE = "#b8bccb", "#6b6f84"
+# One small, slightly faded palette. Everything on every card comes from here.
+INK = "#2f2a2c"
+CREAM, WHITE, STEEL = "#f3e6c8", "#fdf8ec", "#e4e0d4"
+RED, PINK, YELLOW, ORANGE = "#c4553f", "#e3a196", "#e9bd55", "#dc9150"
+GREEN, FOREST, TEAL, BLUE = "#93ad7c", "#567a5f", "#7d9f93", "#7389a3"
+NAVY, PURPLE, BROWN, TAN = "#465672", "#7f7d9c", "#94664a", "#d9b384"
+GREY, SLATE, CHARCOAL, SKIN = "#bfbab0", "#706d72", "#4a4549", "#f0cfb0"
 
 
 # ---------- path builders (all return absolute path strings) ----------

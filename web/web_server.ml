@@ -19,7 +19,6 @@ let files =
     ("/", static_dir, "index.html", "text/html; charset=utf-8");
     ("/app.js", static_dir, "app.js", "text/javascript; charset=utf-8");
     ("/cards.js", static_dir, "cards.js", "text/javascript; charset=utf-8");
-    ("/panels.js", static_dir, "panels.js", "text/javascript; charset=utf-8");
     ("/style.css", static_dir, "style.css", "text/css; charset=utf-8");
     ("/display.woff2", static_dir, "display.woff2", "font/woff2");
     ("/text.woff2", static_dir, "text.woff2", "font/woff2");

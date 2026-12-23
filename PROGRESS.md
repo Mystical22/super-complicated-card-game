@@ -13,6 +13,7 @@
 - Added `Session`: turn rotation, discard phase, ready-up, leaving
 - Replaced Reflector (9♦) with Obtain Attacker, from the original deck: lose 1 life, take the attacking card
 - Redrew all 54 cards from Isabella's sketches in one style (`art/`) and redesigned the card layout
+- Card art uses one small palette, with five panel colours by what a card does (hurt, life, take, trick, equip)
 - Added the web version (`web/`), a Dockerfile and a Render blueprint
 
 ## 2026-05-02 (Olric)
