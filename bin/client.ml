@@ -822,10 +822,10 @@ let draw_prompt () =
 (* ── Main entry point ── *)
 
 let run_client_gui () =
-  init_window screen_w screen_h "OCCG";
+  init_window screen_w screen_h "SCCG";
   set_target_fps 60;
 
-  let logo_tex = load_texture "assets/occg.png" in
+  let logo_tex = load_texture "assets/sccg.png" in
   let tex_w = float_of_int (Texture2D.width logo_tex) in
   let tex_h = float_of_int (Texture2D.height logo_tex) in
   heart_tex := Some (load_texture "assets/heart.png");

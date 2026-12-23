@@ -200,7 +200,7 @@ h1 { font: 600 clamp(1.35rem, 5.4vw, 2rem)/1.1 "Display", sans-serif; }
 .suit { width: .8em; height: .8em; fill: currentColor; }
 .card-text { flex: 1; display: flex; align-items: center; font-size: max(12px, 10.6cqw); line-height: 1.08; padding: 0 1cqw; }
 .card.back { background: var(--ink); box-shadow: inset 0 0 0 5px var(--ink), inset 0 0 0 7px #fff, 0 3px 7px rgb(0 0 0 / .32); }
-.card.back::after { content: ""; position: absolute; inset: 0; background: url("occg.png") center / 66% auto no-repeat; filter: invert(1); }
+.card.back::after { content: ""; position: absolute; inset: 0; background: url("sccg.png") center / 66% auto no-repeat; filter: invert(1); }
 .card.none { background: transparent; border: 2px dashed rgb(47 30 20 / .5); box-shadow: none; }
 
 .card.deck { box-shadow: inset 0 0 0 5px var(--ink), inset 0 0 0 7px #fff, 2px 2px 0 -1px #6d6a66, 3px 3px 0 -1px var(--ink), 5px 5px 0 -2px #6d6a66, 6px 6px 0 -2px var(--ink), 8px 9px 9px rgb(0 0 0 / .35); }

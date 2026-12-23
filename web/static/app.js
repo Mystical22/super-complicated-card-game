@@ -345,7 +345,7 @@ function render() {
   tickClock();
 }
 
-const loading = () => h("main", { class: "home" }, h("img", { class: "logo", src: "occg.png", alt: "OCCG" }),
+const loading = () => h("main", { class: "home" }, h("img", { class: "logo", src: "sccg.png", alt: "SCCG" }),
   h("p", {}, online ? "Taking your seat..." : "Can't reach the table. Trying again..."),
   button("Leave", "quiet", leave));
 
@@ -360,7 +360,7 @@ function home() {
     h("input", { type: "text", maxlength: 4, autocomplete: "off", autocapitalize: "characters", spellcheck: "false", value: draft.code, "data-key": "code",
       oninput: (e) => { draft.code = e.target.value; } }));
   return h("main", { class: "home" },
-    h("img", { class: "logo", src: "occg.png", alt: "OCCG" }),
+    h("img", { class: "logo", src: "sccg.png", alt: "SCCG" }),
     h("div", { class: "fan", "aria-hidden": "true" }, ["QH", "2D", "AD"].map((c) => cardFace(c))),
     h("h1", {}, "Super Complicated Card Game"),
     h("p", { class: "tagline" }, "Every card does something different. Outlast everyone else. 2 to 6 players."),
@@ -381,7 +381,7 @@ function home() {
 function practiceHome() {
   const bots = Number(draft.bots || 2);
   return h("main", { class: "home" },
-    h("img", { class: "logo", src: "occg.png", alt: "OCCG" }),
+    h("img", { class: "logo", src: "sccg.png", alt: "SCCG" }),
     h("div", { class: "fan", "aria-hidden": "true" }, ["QH", "2D", "AD"].map((c) => cardFace(c))),
     h("h1", {}, "Super Complicated Card Game"),
     h("p", { class: "tagline" }, "Practice table. Every card does something different. Outlast the bots."),
@@ -413,7 +413,7 @@ function lobby() {
   }
   const enough = view.members.length >= 2;
   return h("main", { class: "home" },
-    h("img", { class: "logo small", src: "occg.png", alt: "OCCG" }),
+    h("img", { class: "logo small", src: "sccg.png", alt: "SCCG" }),
     h("div", { class: "panel" },
       h("p", { class: "label" }, "Room code"),
       h("p", { class: "bigcode" }, view.code),
@@ -444,7 +444,7 @@ function table() {
 
   return h("main", { class: "table" + (hurt.get(view.you) === "hurt" ? " struck" : "") },
     h("header", { class: "bar" },
-      h("img", { src: "occg.png", alt: "OCCG", class: "mark" }),
+      h("img", { src: "sccg.png", alt: "SCCG", class: "mark" }),
       h("span", { class: "round" }, `Round ${g.round}`),
       h("span", { class: "spacer" }),
       h("button", { type: "button", class: "btn quiet icon", "data-key": "sound", "aria-pressed": String(Sound.on), "aria-label": "Sound", title: Sound.on ? "Sound is on" : "Sound is off", onclick: () => { Sound.toggle(); render(); } }, speaker(Sound.on)),

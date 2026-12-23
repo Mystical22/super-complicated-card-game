@@ -27,7 +27,7 @@ let files =
     ("/display.woff2", static_dir, "display.woff2", "font/woff2");
     ("/text.woff2", static_dir, "text.woff2", "font/woff2");
     ("/text-bold.woff2", static_dir, "text-bold.woff2", "font/woff2");
-    ("/occg.png", assets_dir, "occg.png", "image/png");
+    ("/sccg.png", assets_dir, "sccg.png", "image/png");
     ("/heart.png", assets_dir, "heart.png", "image/png");
     ("/emptyheart.png", assets_dir, "emptyheart.png", "image/png");
   ]

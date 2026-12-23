@@ -20,6 +20,7 @@
 - Players sit around an oval table, clockwise from you, with faces from the card art
 - Cream and wood look (`web/static/wood.svg`, drawn by `art/draw_cards.py`), a halo on whoever's turn it is, and your hand greys out when you can't play
 - Turn timer is now a bar; cards fly, flip and deal (`motion.js`, modelled on react-poker), can be dragged (`drag.js`), and make sounds (`sound.js`)
+- Lettering changed from OCCG to SCCG (`assets/sccg.png`)
 - Added the web version (`web/`), a Dockerfile and a Render blueprint
 
 ## 2026-05-02 (Olric)
