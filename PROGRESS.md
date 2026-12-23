@@ -16,6 +16,7 @@
 - Card art uses one small palette, with five panel colours by what a card does (hurt, life, take, trick, equip)
 - Swapped two Aces to match the original drawings and rules: A♣ is 50/50, A♦ is Unblockable
 - Added bots (`Bot`) and a practice page that runs the engine in the browser (`practice/`)
+- Turn timer is now a bar; cards fly, flip and deal (`motion.js`, modelled on react-poker), can be dragged (`drag.js`), and make sounds (`sound.js`)
 - Added the web version (`web/`), a Dockerfile and a Render blueprint
 
 ## 2026-05-02 (Olric)

@@ -56,6 +56,10 @@ let bot_move () =
                | Error _ -> Session.auto_act id s));
           Js._true)
 
+(* The timer ran out: make the safe move for the person. *)
+let time_up () =
+  Option.iter (fun s -> game := Some (Session.auto_act 1 s)) !game
+
 let () =
   Js.export "occgEngine"
     (object%js
@@ -63,4 +67,5 @@ let () =
        method view = view ()
        method act verb code target = act verb code target
        method botMove = bot_move ()
+       method timeUp = time_up ()
     end)

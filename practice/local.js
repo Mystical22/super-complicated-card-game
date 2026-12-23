@@ -5,17 +5,30 @@ window.LOCAL = (() => {
   const NAMES = ["Biscuit", "Croissant", "Sir Neigh", "Bandit", "Beans", "Mochi", "Henry"];
   let listener = null;
   let playing = false;
-  let myName = "You";
+  let myName = "Player";
   let botTimer = null;
-  const local = { bots: 2, post, listen };
+  let changed = 0;          // when the table last changed, for the timer
+  const local = { bots: 2, timer: true, post, listen };
 
   function push() {
     if (!listener) return;
-    listener({ code: "", you: 1, host: 1, timer: false, maxPlayers: 5, members: [], game: JSON.parse(occgEngine.view()) });
+    changed = Date.now();
+    const game = JSON.parse(occgEngine.view());
+    if (local.timer && game.phase !== "finished") game.secondsLeft = game.timeLimit;
+    listener({ code: "", you: 1, host: 1, timer: local.timer, maxPlayers: 5, members: [], game });
   }
 
+  setInterval(() => {
+    if (!playing || !listener || !local.timer) return;
+    const game = JSON.parse(occgEngine.view());
+    if (!game.myMove || Date.now() < changed + (game.timeLimit + 1) * 1000) return;
+    occgEngine.timeUp();
+    push();
+    botsThink();
+  }, 1000);
+
   // Bots take a moment, so you can follow what they do.
-  function botsThink() {
+  function botsThink(wait = 0) {
     clearTimeout(botTimer);
     if (!playing) return;
     const table = JSON.parse(occgEngine.view());
@@ -25,7 +38,7 @@ window.LOCAL = (() => {
       if (!playing || !occgEngine.botMove()) return;
       push();
       botsThink();
-    }, flipping ? 2400 : out ? 250 : 900 + Math.random() * 600);
+    }, wait || (flipping ? 2400 : out ? 250 : 1000 + Math.random() * 600));
   }
 
   function deal() {
@@ -42,20 +55,21 @@ window.LOCAL = (() => {
       return { code: "", token: "local" };
     }
     if (body.do === "leave") { playing = false; listener = null; clearTimeout(botTimer); return {}; }
-    if (body.do === "again") deal();
+    const again = body.do === "again";
+    if (again) deal();
     else {
       const error = occgEngine.act(body.do, body.card || "", body.target || 0);
       if (error) throw new Error(error);
     }
     // Let the client finish this command before the table changes.
-    setTimeout(() => { push(); botsThink(); }, 0);
+    setTimeout(() => { push(); botsThink(again ? 2300 : 0); }, 0);
     return {};
   }
 
   function listen(fn) {
     listener = fn;
     push();
-    botsThink();
+    botsThink(2300); // let the deal finish
   }
 
   return local;

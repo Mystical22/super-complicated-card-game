@@ -200,6 +200,7 @@ let game ~me ~connected ~seconds_left (s : Session.t) : Yojson.Safe.t =
         match g.status with
         | GameOver w when s.phase = Finished -> `Int w.id
         | _ -> `Null );
+      ("timeLimit", `Float (time_limit s));
       ("secondsLeft", opt (fun t -> `Float t) seconds_left);
       ( "log",
         `List

@@ -17,6 +17,9 @@ let selected = null;        // { code, index } of the picked card
 let showLog = false;
 let busy = false;           // a command is on its way
 let deadline = null;        // when the timer runs out, in local time
+let timeLimit = 0;          // how long the timer started with, in seconds
+let airborne = null;        // a card dragged out of your hand and just played
+let stale = false;          // something changed while a card was being dragged
 let autoPass = store("get", "autoPass") !== "off";
 let autoTimer = null;
 let notice = "";            // message on the home screen
@@ -89,16 +92,18 @@ async function post(path, body) {
 }
 
 async function send(cmd) {
-  if (!seat || busy) return;
+  if (!seat || busy) { land(); return render(); }
   busy = true;
   clearTimeout(autoTimer);
   autoTimer = null;
   try {
     fresh = [];
+    if (cmd.do === "play" || cmd.do === "discard") Sound.play(cmd.do);
     await post("/api/do", { ...seat, ...cmd });
     selected = null;
   } catch (e) {
     flash(e.message);
+    land();
   } finally {
     busy = false;
     render();
@@ -174,15 +179,28 @@ const nameOf = (id) => {
 };
 const Name = (id) => { const n = nameOf(id); return n === "you" ? "You" : n; };
 
+// Put down a dragged card: it was accepted, refused, or took too long.
+function land() {
+  if (airborne) airborne.ghost.remove();
+  airborne = null;
+}
+
 let fresh = [];             // codes of cards that just arrived in your hand
 let hurt = new Map();       // player id -> "hurt" | "healed" for one render
 function update(next) {
-  const before = view && view.game;
+  let before = view && view.game;
+  const was = Motion.capture();
+  const dropped = airborne;
+  Motion.settle();
+  land();
   view = next;
   online = true;
   const g = view.game;
   hurt = new Map();
+  // "Play again" can go straight from one game to the next.
+  if (g && before && (before.phase === "finished" && g.phase !== "finished")) before = null;
   if (g) {
+    timeLimit = g.timeLimit;
     deadline = g.secondsLeft === null ? null : Date.now() + g.secondsLeft * 1000;
     if (before) {
       // Matching from the right, since new cards are added on the left.
@@ -214,6 +232,10 @@ function update(next) {
     showLog = false;
   }
   render();
+  // Reloading the page shouldn't deal the cards again, only a new game should.
+  if (g && !stale && (before || (g.round === 1 && g.log.length === 1))) Motion.run(before, g, was, view.you, dropped);
+  if ([...hurt.values()].includes("hurt")) Sound.play("hit");
+  else if (hurt.size) Sound.play("heal");
   hurt = new Map();
   planAutoPass();
 }
@@ -255,6 +277,7 @@ function cardFace(code, opts = {}) {
     onclick: opts.onclick,
     "data-key": opts.key,
     "aria-pressed": opts.onclick ? String(!!opts.pressed) : null,
+    "data-code": code,
     "aria-label": `${info.name}, ${rankOf(code)} ${suitOf(code)}. ${info.full}`,
   },
   h("span", { class: "paper" },
@@ -280,6 +303,9 @@ function badges(p) {
 // ---------- Screens ----------
 
 function render() {
+  // Redrawing would pull the table out from under a dragged card.
+  if (Drag.active) { stale = true; return; }
+  stale = false;
   const active = document.activeElement;
   const key = active && active.dataset ? active.dataset.key : null;
   const caret = active && active.tagName === "INPUT" ? active.selectionStart : null;
@@ -299,6 +325,7 @@ function render() {
       if (caret !== null && again.setSelectionRange) again.setSelectionRange(caret, caret);
     }
   }
+  Motion.apply();
   tickClock();
 }
 
@@ -342,11 +369,12 @@ function practiceHome() {
     h("div", { class: "fan", "aria-hidden": "true" }, ["QH", "2D", "AD"].map((c) => cardFace(c))),
     h("h1", {}, "Super Complicated Card Game"),
     h("p", { class: "tagline" }, "Practice table. Every card does something different. Outlast the bots."),
-    h("form", { class: "panel", onsubmit: (e) => { e.preventDefault(); if (!draft.name.trim()) draft.name = "You"; enter("/api/create"); } },
+    h("form", { class: "panel", onsubmit: (e) => { e.preventDefault(); if (!draft.name.trim()) draft.name = "Player"; enter("/api/create"); } },
       h("label", { class: "field" }, "Your name",
         h("input", { type: "text", id: "name", maxlength: 16, autocomplete: "nickname", value: draft.name, "data-key": "name", oninput: (e) => { draft.name = e.target.value; } })),
       h("fieldset", { class: "pick" }, h("legend", {}, "Opponents"),
         [1, 2, 3, 4].map((n) => button(String(n), n === bots ? "main" : "", () => { draft.bots = n; LOCAL.bots = n; render(); }, { "aria-pressed": String(n === bots) }))),
+      h("label", { class: "check" }, h("input", { type: "checkbox", id: "timed", checked: LOCAL.timer, "data-key": "timed", onchange: (e) => { LOCAL.timer = e.target.checked; } }), "Turn timer (75 seconds a turn, 30 to respond)"),
       h("button", { class: "btn main", type: "submit" }, "Deal me in"),
       notice && h("p", { class: "notice", role: "alert" }, notice)),
     button("How to play", "quiet", openRules));
@@ -402,13 +430,14 @@ function table() {
     h("header", { class: "bar" },
       h("img", { src: "occg.png", alt: "OCCG", class: "mark" }),
       h("span", { class: "round" }, `Round ${g.round}`),
-      h("span", { class: "clock", id: "clock" }),
       h("span", { class: "spacer" }),
+      h("button", { type: "button", class: "btn quiet icon", "data-key": "sound", "aria-pressed": String(Sound.on), "aria-label": "Sound", title: Sound.on ? "Sound is on" : "Sound is off", onclick: () => { Sound.toggle(); render(); } }, speaker(Sound.on)),
       button("Log", "quiet logbtn", () => { showLog = !showLog; render(); }, { "aria-expanded": String(showLog) }),
       button("Rules", "quiet", openRules),
-      button("Leave", "quiet", leave)),
+      button("Leave", "quiet", leave),
+      deadline !== null && g.phase !== "finished" && h("div", { class: "timer" + (g.myMove ? " yours" : ""), id: "timer", role: "progressbar", "aria-label": "Time left", "aria-valuemin": 0, "aria-valuemax": timeLimit }, h("i"))),
     h("section", { class: "opponents", "aria-label": "Opponents" }, others.map((p) => opponent(g, p, targets, pick))),
-    h("section", { class: "middle" }, centre(g)),
+    h("section", { class: "middle", "data-drop": "play" }, centre(g)),
     h("section", { class: "mine", "aria-label": "You" },
       actionPanel(g, mine, pick),
       h("div", { class: "me " + (hurt.get(view.you) || "") + (g.turn === view.you ? " turn" : "") },
@@ -439,8 +468,8 @@ function opponent(g, p, targets, pick) {
     can && h("span", { class: "aim" }, "Choose"),
   ];
   const box = can
-    ? h("button", { type: "button", class: cls, "data-key": "opp" + p.id, "aria-label": `Play ${CARDS(pick.card).name} on ${p.name}`, onclick: () => play(pick, p.id) }, body)
-    : h("div", { class: cls }, body);
+    ? h("button", { type: "button", class: cls, "data-player": p.id, "data-drop": "p" + p.id, "data-key": "opp" + p.id, "aria-label": `Play ${CARDS(pick.card).name} on ${p.name}`, onclick: () => play(pick, p.id) }, body)
+    : h("div", { class: cls, "data-player": p.id, "data-drop": "p" + p.id }, body);
   if (!p.revealed) return box;
   return h("div", { class: "opp-wrap" }, box,
     h("details", { class: "revealed", open: true }, h("summary", {}, `${p.name}'s hand when revealed`),
@@ -450,12 +479,15 @@ function opponent(g, p, targets, pick) {
 function centre(g) {
   const p = g.pending;
   const piles = h("div", { class: "piles" },
-    h("div", { class: "pile" }, h("div", { class: "card back" }), h("span", {}, `${g.deck} in deck`)),
-    h("div", { class: "pile" },
-      g.discard.length ? cardFace(g.discard[0]) : h("div", { class: "card none" }),
+    h("div", { class: "pile" }, h("div", { class: "card back deck" }), h("span", {}, `${g.deck} in deck`)),
+    h("div", { class: "pile", "data-drop": "discard" },
+      // The card underneath shows while the top one is still flying in.
+      h("div", { class: "heap" },
+        g.discard.length > 1 ? cardFace(g.discard[1]) : h("div", { class: "card none" }),
+        g.discard.length ? cardFace(g.discard[0], { cls: "centre-card", key: "centre" }) : h("div", { class: "centre-card slot" })),
       h("span", {}, `${g.discardCount} discarded`)));
   if (!p || p.kind === "attack") return [piles, h("p", { class: "headline" }, headline(g))];
-  return [h("div", { class: "piles" }, h("div", { class: "pile" }, cardFace(p.card, { cls: "spot" }), h("span", {}, `${Name(p.source)} played this`))),
+  return [h("div", { class: "piles" }, h("div", { class: "pile" }, cardFace(p.card, { cls: "spot centre-card", key: "centre" }), h("span", {}, `${Name(p.source)} played this`))),
     h("p", { class: "headline" }, headline(g))];
 }
 
@@ -516,10 +548,10 @@ function actionPanel(g, mine, pick) {
       h("div", { class: "row" }, row));
   }
 
-  if (!g.myMove) return box("", h("p", { class: "hint" }, "Pick a card to read what it does."));
+  if (!g.myMove) return box("", h("p", { class: "hint" }, "Tap a card to read what it does."));
   const p = g.pending;
   if (!p) {
-    return box("urgent", h("p", {}, h("b", {}, "Your turn. "), mine.silenced ? "You're silenced, so you can only discard or pass." : "Play a card, discard one, or pass."),
+    return box("urgent", h("p", {}, h("b", {}, "Your turn. "), mine.silenced ? "You're silenced, so you can only discard or pass." : "Tap a card or drag it to the table, or pass."),
       h("div", { class: "row" }, button("Pass", "main", () => send({ do: "pass" }))));
   }
   const pass = (label) => h("div", { class: "row" }, button(label, "main", () => send({ do: "pass" })));
@@ -546,6 +578,7 @@ function handRow(g, mine) {
   const n = g.hand.length;
   const choosing = g.myMove;
   const discarding = g.phase === "round_end" && g.excess > 0;
+  const gone = airborne ? g.hand.findIndex((c) => c.card === airborne.code) : -1;
   const unmarked = [...fresh];
   const isNew = (code) => { const i = unmarked.indexOf(code); if (i >= 0) unmarked.splice(i, 1); return i >= 0; };
   return h("div", { class: "hand", vars: { "--n": n }, role: "group", "aria-label": "Your hand" },
@@ -554,8 +587,13 @@ function handRow(g, mine) {
       const on = selected && selected.index === index;
       return cardFace(c.card, {
         key: `card${index}`, pressed: on,
-        cls: [usable && "usable", choosing && !usable && "idle", on && "picked", isNew(c.card) && "fresh"].filter(Boolean).join(" "),
-        onclick: () => { selected = on ? null : { code: c.card, index }; render(); },
+        cls: [usable && "usable", choosing && !usable && "idle", on && "picked", isNew(c.card) && "fresh", index === gone && "aloft"].filter(Boolean).join(" "),
+        onclick: () => {
+          selected = on ? null : { code: c.card, index };
+          Sound.play(on ? "back" : "pick");
+          render();
+          if (!on) Motion.lift(document.querySelector(".hand .picked"));
+        },
       });
     }) : h("p", { class: "hint" }, "Your hand is empty. You'll draw at the start of the next round."));
 }
@@ -573,14 +611,25 @@ function gameOver(g) {
 // ---------- Timer ----------
 
 function tickClock() {
-  const el = document.getElementById("clock");
-  if (!el) return;
-  if (deadline === null) { el.textContent = ""; return; }
-  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-  el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-  el.classList.toggle("low", left <= 10);
+  const bar = document.getElementById("timer");
+  if (!bar || deadline === null) return;
+  const left = Math.max(0, (deadline - Date.now()) / 1000);
+  bar.firstChild.style.transform = `scaleX(${Math.min(1, left / timeLimit)})`;
+  bar.classList.toggle("low", left <= 10);
+  bar.setAttribute("aria-valuenow", Math.ceil(left));
 }
-setInterval(tickClock, 500);
+setInterval(tickClock, 200);
+
+function speaker(on) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M4 9.500H8L13 5V19L8 14.500H4Z" + (on ? "M16.500 9C18 10.700 18 13.300 16.500 15M19 6.500C22 9.700 22 14.300 19 17.500" : "M17 9.500L22 14.500M22 9.500L17 14.500"));
+  svg.append(path);
+  return svg;
+}
 
 // ---------- Rules ----------
 
@@ -595,7 +644,7 @@ function openRules() {
     h("p", {}, "Everyone starts with 7 lives and 7 cards. Run out of lives and you're out. The last player standing wins."),
     h("ol", {},
       h("li", {}, h("strong", {}, "Draw. "), "Everyone draws up to 2 cards. Your hand limit is your number of lives."),
-      h("li", {}, h("strong", {}, "Play. "), "Take turns playing a card, discarding one, or passing. You can attack once per round. The round ends when everyone passes in a row."),
+      h("li", {}, h("strong", {}, "Play. "), "Tap a card, or drag it onto a player, the table or the discard pile. Take turns playing a card, discarding one, or passing. You can attack once per round. The round ends when everyone passes in a row."),
       h("li", {}, h("strong", {}, "Discard. "), "Discard down to your number of lives. A new player opens the next round.")),
     h("p", {}, h("strong", {}, "Answering cards. "), "When someone plays a card other than an attack, a Joker or lightning, everyone else can answer with Say No or Reversify before it takes effect."),
     h("p", {}, h("strong", {}, "Judgment. "), "Some cards flip the top card of the deck. Blue means it works. Pink means it doesn't."),
