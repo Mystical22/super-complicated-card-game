@@ -26,6 +26,8 @@ Some cards require a **judgment** before their effect applies. Judgment works li
 3. **Red card** (hearts/diamonds) = judgment **fails** → no effect.
 4. The flipped card goes to the discard pile.
 
+On the drawn cards this is the second dot: **blue** for black cards (passes) and **pink** for red cards (fails). The first dot is **green** for basic cards and **yellow** for specials.
+
 Cards that require judgment: **Silencer**, **Double Agent**, **Summon Lightning**, and the **50/50 equip** (see Equips section).
 
 ### Phase 3 — Action
@@ -36,7 +38,7 @@ Players take turns in order (who goes first rotates each round). Each turn, a pl
 
 The round ends when **no one can play anything** (all players pass consecutively).
 
-**Attack limit:** Each player may use **one attack per round**, unless they have the Unlimited Attack equip.
+**Attack limit:** Each player may use **one attack per round**, unless they have the Unlimited Attack equip. A King used as a double attack counts as your attack. Chaos and Arrow Storm do not.
 
 **Out-of-turn responses:** If a card played by another player affects you directly (e.g. an attack), you may instantly respond **without spending your turn**. Responses are limited — see each card's description.
 
@@ -66,15 +68,15 @@ Equips are permanent until removed. You may only have each equip once.
 
 | Card | Equip | Effect |
 |------|-------|--------|
-| A♣ | **50/50** | When you are attacked and choose to pass, judgment is triggered. Black = you take the damage. Red = the attack is blocked automatically. |
+| A♦ | **50/50** | When you are attacked and choose to pass, judgment is triggered. Black = you take the damage. Red = the attack is blocked automatically. |
 | A♠ | **Unlimited Attack** | The 1-attack-per-round limit does not apply to you. |
 | A♥ | **Block/Heal Reverse** | You may use Block cards as Heals (and Heal cards as Blocks) at any time. |
-| A♦ | **Unblockable Attacks** | Players cannot immediately respond to block your attacks. They must take the damage or rely on 50/50. |
+| A♣ | **Unblockable Attacks** | Players cannot immediately respond to block your attacks. They must take the damage or rely on 50/50. |
 
 To equip: play the Ace card. Other players may Say No to prevent you from equipping it.
 
 ### Special Cards
-All special cards have the **Say No window** open when they are played (see Say No section), **except** attacks, Summon Lightning, and AoE Jokers.
+All special cards have the **Say No window** open when they are played (see Say No section), **except** attacks (including Chaos and Arrow Storm), Summon Lightning, and AoE Jokers.
 
 ---
 
@@ -88,7 +90,7 @@ All special cards have the **Say No window** open when they are played (see Say 
 | 3♣ | **Arrow Storm** | Deal 1 damage to all **other** players. Each can block normally with a Block card. No target needed. |
 | 4♣ | **Garbage Disposal** | Take the **top card of the discard pile** into your hand. |
 | 5♣ | **Life Lock** | Target another player. You two are now **life-locked**: any life gained or lost by one is also gained or lost by the other. The lock breaks if either of you attacks the other — when it breaks, **both** players take 1 damage. |
-| 6♣ | **Reduction** | Target another player. They must immediately discard **all non-basic cards** (everything except number ♠ attacks, ♥ blocks, and ♥ heals). Aces, J, Q, K, Jokers, and all ♣/♦ cards are removed. |
+| 6♣ | **Reduction** | Target another player. They must immediately discard **all non-basic cards** (everything except number ♠ attacks, ♥ blocks, and ♥ heals). Aces, J, Q, K, Jokers, and all ♣/♦ cards are removed, and so are their equips. |
 | 7♣ / 8♣ | **Dead Man's Gamble** | Play one half of the pair. If any other player holds the **matching card** (7♣ ↔ 8♣) and plays it in response, the original player **loses 1 life**. If no one responds, the original player **gains 1 life**. The response window is open like a Say No window. |
 | 9♣ / 10♣ | **Two to Max** | You must hold **both** cards (9♣ and 10♣) in your hand. Play one; the other is automatically consumed. Your **maximum life cap increases by 1**. Other players may Say No to stop this. |
 
@@ -98,12 +100,12 @@ All special cards have the **Say No window** open when they are played (see Say 
 |------|------|--------|
 | 2♦ | **Say No** | Played as a **response** to cancel another player's non-attack card. Does **not** work on attacks or Summon Lightning. |
 | 3♦ | **Reversify** | Played as a **response** to a non-attack card. The card's effect is **cancelled**, the Reversify player takes the source card into their hand. |
-| 4♦ | **Diplomacy** | Open a response window. Any player may respond by playing any card to **join** the diplomacy. All participants (you + joiners) each gain 1 life and **exchange cards cyclically** (each receives the card played by the next joiner; you receive the last joiner's card). Players may Say No to opt out. |
+| 4♦ | **Diplomacy** | Open a response window. Any player may respond by playing any card to **join** the diplomacy. All participants (you + joiners) each gain 1 life and **exchange cards cyclically** (each participant's card goes to the next one to join; you receive the last joiner's card). Players may Say No to opt out. |
 | 5♦ | **Draw 2** | Draw 2 cards immediately. You may discard down to your life count at end of round as normal. |
 | 6♦ | **Silencer** | Target another player. Opens a Say No window first. If not cancelled: judgment is triggered. **Black = target cannot play any cards for the rest of this round.** Red = no effect. |
 | 7♦ | **Double Agent** | Target another player. Opens a Say No window. If not cancelled: judgment is triggered. **Black = the target must reveal their entire hand to you.** Red = no effect. |
 | 8♦ | **Summon Lightning** | Target another player. **No Say No window — cannot be cancelled.** Judgment is triggered immediately. **Black = target loses 3 lives.** Red = the lightning card is passed to the next alive player (hot potato). That player now holds it and must trigger judgment again when they play it. |
-| 9♦ | **Reflector** | Played as a **response** to a non-attack card. The card's effect goes through normally, but the Reflector player also **loses 1 life**. |
+| 9♦ | **Obtain Attacker** | Played as a **response** to an attack against you, including Chaos, Arrow Storm and a double attack. You **lose 1 life** and **take the attacking card** into your hand. It isn't a block, so it works against Unblockable. Only one player can take each card. |
 | 10♦ | **Sacrifice** | Lose 3 lives. Your **maximum life cap increases by 1**. Other players may Say No. |
 
 ### Face Cards (all suits behave the same)
@@ -130,7 +132,6 @@ When most non-attack, non-Lightning special cards are played, a **Say No window*
 |----------|--------|
 | **Say No (2♦)** | Cancel the card entirely. The source card is discarded. |
 | **Reversify (3♦)** | Cancel the card AND take the source card into your hand. |
-| **Reflector (9♦)** | The effect still resolves, but you take 1 life of damage. |
 | **Pass** | You have no objection; remove yourself from the waiting list. |
 
 Once all other players have responded (or passed), the effect resolves — unless it was cancelled by Say No or Reversify.
@@ -155,6 +156,8 @@ Once all other players have responded (or passed), the effect resolves — unles
 - Playing **5♣** on a target creates a life-lock pair between you and them.
 - While locked: life gains and losses affect **both** players equally.
 - If either locked player attacks the other: the **lock breaks immediately**, and **both** take 1 damage (in addition to the normal attack being replaced by the lock-break).
+- Jokers hit each locked player once; they are not doubled by the lock.
+- A player can only be in one life lock at a time.
 - The lock persists until broken by a mutual attack or one player is eliminated.
 
 ---
@@ -163,7 +166,7 @@ Once all other players have responded (or passed), the effect resolves — unles
 - Play 8♦, target a player. No Say No.
 - Flip judgment card:
   - **Black**: target loses 3 lives. Lightning card goes to discard. Done.
-  - **Red**: the 8♦ card is placed in the **next alive player's hand**. On their turn, they must eventually play it, triggering judgment again. This repeats until the lightning strikes (black) or only one player remains.
+  - **Red**: the 8♦ card is placed in the **next alive player's hand** (counting from the target). On their turn, they must eventually play it, triggering judgment again. This repeats until the lightning strikes (black) or only one player remains.
 
 ---
 

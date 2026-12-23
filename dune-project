@@ -1,26 +1,28 @@
-(lang dune 3.21)
+(lang dune 3.14)
 
 (name cs-3110-project)
 
 (generate_opam_files true)
 
 (source
- (github username/reponame))
+ (github frxyoz/super-complicated-card-game))
 
-(authors "Author Name <author@example.com>")
-
-(maintainers "Maintainer Name <maintainer@example.com>")
-
-(license LICENSE)
-
-(documentation https://url/to/documentation)
+(authors "Olric Zeng" "Isabella Wu" "Tran Tran" "Ethan Nan" "Talus Leong")
 
 (package
  (name cs-3110-project)
- (synopsis "A short synopsis")
- (description "A longer description")
- (depends ocaml lwt lwt_ppx raylib)
- (tags
-  ("add topics" "to describe" your project)))
-
-; See the complete stanza docs at https://dune.readthedocs.io/en/stable/reference/dune-project/index.html
+ (synopsis "A multiplayer card game where every card does something different")
+ (description
+  "The game engine, a web server and browser client, and the original desktop client.")
+ (depends
+  (ocaml
+   (>= 4.14))
+  lwt
+  lwt_ppx
+  (cohttp-lwt-unix
+   (and
+    (>= 5.3)
+    (< 6.0)))
+  yojson
+  (ounit2 :with-test))
+ (depopts raylib))

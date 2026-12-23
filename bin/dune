@@ -1,7 +1,11 @@
+; The original desktop client. It needs raylib, so a bare "dune build" does too.
+; To build just the web version: dune build ./web/web_server.exe
+
 (executable
  (public_name cs-3110-project)
  (name main)
  (modules main server client)
+ (optional)
  (libraries cs_3110_project lwt lwt.unix unix threads.posix raylib)
- (preprocess (pps lwt_ppx)))
- 
+ (preprocess
+  (pps lwt_ppx)))

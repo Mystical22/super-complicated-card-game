@@ -52,7 +52,7 @@ and special_type =
   | Silencer (* 6♦: judgment — black → target can't play this round *)
   | DoubleAgent (* 7♦: judgment — black → reveal hand *)
   | SummonLightning (* 8♦: judgment — black → -3 lives, hot potato if red *)
-  | Reflector (* 9♦: bounce action back, -1 life *)
+  | ObtainAttacker (* 9♦: -1 life, take the attacking card *)
   | Sacrifice (* 10♦: -3 lives, +1 max lives *)
   | BlackJoker (* black joker: AOE -1 *)
   | RedJoker (* red joker: AOE +1 *)

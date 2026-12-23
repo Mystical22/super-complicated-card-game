@@ -544,6 +544,7 @@ let tests =
            let s', _ =
              ok_or_fail (Rules.resolve_action 1 (Turn.Play diam5) None s)
            in
+           let s', _ = ok_or_fail (Rules.resolve_action 2 Turn.Pass None s') in
            let p1 = get_player 1 s' in
            assert_equal ~printer:string_of_int 2 (List.length p1.Player.hand) );
          ( "Draw2 discards the played card" >:: fun _ ->
@@ -551,6 +552,7 @@ let tests =
            let s', _ =
              ok_or_fail (Rules.resolve_action 1 (Turn.Play diam5) None s)
            in
+           let s', _ = ok_or_fail (Rules.resolve_action 2 Turn.Pass None s') in
            assert_equal ~printer:string_of_int 1 (List.length s'.State.discard);
            assert_equal diam5 (List.hd s'.State.discard) );
          ( "6♦ is Silencer" >:: fun _ ->
@@ -562,8 +564,8 @@ let tests =
          ( "8♦ is SummonLightning" >:: fun _ ->
            assert_equal (Some Types.SummonLightning)
              (Rules.special_type_of_card diam8) );
-         ( "9♦ is Reflector" >:: fun _ ->
-           assert_equal (Some Types.Reflector)
+         ( "9♦ is ObtainAttacker" >:: fun _ ->
+           assert_equal (Some Types.ObtainAttacker)
              (Rules.special_type_of_card diam9) );
          ( "10♦ is Sacrifice" >:: fun _ ->
            assert_equal (Some Types.Sacrifice)
@@ -858,33 +860,33 @@ let tests =
            match Rules.resolve_action 1 (Turn.Play diam3) None s with
            | Error _ -> ()
            | Ok _ -> assert_failure "expected Error" );
-         ( "Reflector returns error when played as a normal card" >:: fun _ ->
+         ( "ObtainAttacker returns error when played as a normal card" >:: fun _ ->
            let s = two_player_game () |> set_hand 1 [ diam9 ] in
            match Rules.resolve_action 1 (Turn.Play diam9) None s with
            | Error _ -> ()
            | Ok _ -> assert_failure "expected Error" );
-         (* ── Rules: unimplemented cards return error ── *)
-         ( "LifeLock (5♣) not yet playable returns error" >:: fun _ ->
+         (* ── Rules: targeted cards need a target ── *)
+         ( "LifeLock (5♣) without a target returns error" >:: fun _ ->
            let s = two_player_game () |> set_hand 1 [ club5 ] in
            match Rules.resolve_action 1 (Turn.Play club5) None s with
            | Error _ -> ()
            | Ok _ -> assert_failure "expected Error" );
-         ( "Reduction (6♣) not yet playable returns error" >:: fun _ ->
+         ( "Reduction (6♣) without a target returns error" >:: fun _ ->
            let s = two_player_game () |> set_hand 1 [ club6 ] in
            match Rules.resolve_action 1 (Turn.Play club6) None s with
-           | Ok _ -> ()
-           | Error m -> assert_failure ("expected Ok, got Error: " ^ m) );
-         ( "Silencer (6♦) not yet playable returns error" >:: fun _ ->
+           | Error _ -> ()
+           | Ok _ -> assert_failure "expected Error" );
+         ( "Silencer (6♦) without a target returns error" >:: fun _ ->
            let s = two_player_game () |> set_hand 1 [ diam6 ] in
            match Rules.resolve_action 1 (Turn.Play diam6) None s with
            | Error _ -> ()
            | Ok _ -> assert_failure "expected Error" );
-         ( "DoubleAgent (7♦) not yet playable returns error" >:: fun _ ->
+         ( "DoubleAgent (7♦) without a target returns error" >:: fun _ ->
            let s = two_player_game () |> set_hand 1 [ diam7 ] in
            match Rules.resolve_action 1 (Turn.Play diam7) None s with
            | Error _ -> ()
            | Ok _ -> assert_failure "expected Error" );
-         ( "SummonLightning (8♦) not yet playable returns error" >:: fun _ ->
+         ( "SummonLightning (8♦) without a target returns error" >:: fun _ ->
            let s = two_player_game () |> set_hand 1 [ diam8 ] in
            match Rules.resolve_action 1 (Turn.Play diam8) None s with
            | Error _ -> ()
@@ -999,22 +1001,6 @@ let tests =
            assert_equal heal (List.hd p2.Player.hand);
            assert_equal diam3 (List.hd s''.State.discard);
            assert_equal None s''.State.pending_sayno );
-         ( "Reflector resolves heal and costs the responder a life" >:: fun _ ->
-           let s =
-             two_player_game () |> set_hand 1 [ heal ] |> set_hand 2 [ diam9 ]
-             |> set_player_lives 1 5 |> set_player_lives 2 5
-           in
-           let s', _ =
-             ok_or_fail (Rules.resolve_action 1 (Turn.Play heal) None s)
-           in
-           let s'', _ =
-             ok_or_fail (Rules.resolve_action 2 (Turn.Play diam9) None s')
-           in
-           let p1 = get_player 1 s'' in
-           let p2 = get_player 2 s'' in
-           assert_equal ~printer:string_of_int 6 p1.Player.lives;
-           assert_equal ~printer:string_of_int 4 p2.Player.lives;
-           assert_equal None s''.State.pending_sayno );
          ( "playing wrong card during sayno window returns error" >:: fun _ ->
            let s =
              two_player_game () |> set_hand 1 [ heal ] |> set_hand 2 [ atk ]
@@ -1090,7 +1076,8 @@ let tests =
            assert_equal atk (List.hd p1.Player.hand);
            assert_equal ~printer:string_of_int 1 (List.length p2.Player.hand);
            assert_equal diam4 (List.hd p2.Player.hand);
-           assert_equal diam4 (List.hd s'''.State.discard) );
+           (* both cards changed hands, so neither is left in the discard *)
+           assert_equal [] s'''.State.discard );
          ( "diplomacy gives a life even when nobody joins" >:: fun _ ->
            let s =
              two_player_game () |> set_hand 1 [ diam4 ] |> set_player_lives 1 5
@@ -1141,6 +1128,7 @@ let tests =
            let s', _ =
              ok_or_fail (Rules.resolve_action 1 (Turn.Play club4) None s)
            in
+           let s', _ = ok_or_fail (Rules.resolve_action 2 Turn.Pass None s') in
            let p1 = get_player 1 s' in
            assert_equal ~printer:string_of_int 1 (List.length p1.Player.hand);
            assert_equal atk (List.hd p1.Player.hand);
@@ -1335,22 +1323,6 @@ let tests =
            let p2 = get_player 2 s'' in
            assert_equal false (Player.has_equip Types.UnlimitedAttack p1);
            assert_equal [ ace_s ] p2.Player.hand );
-         ( "Reflector during equip resolves equip and costs responder 1 life"
-         >:: fun _ ->
-           let s =
-             two_player_game () |> set_hand 1 [ ace_s ] |> set_hand 2 [ diam9 ]
-             |> set_player_lives 2 5
-           in
-           let s', _ =
-             ok_or_fail (Rules.resolve_action 1 (Turn.Play ace_s) None s)
-           in
-           let s'', _ =
-             ok_or_fail (Rules.resolve_action 2 (Turn.Play diam9) None s')
-           in
-           let p1 = get_player 1 s'' in
-           let p2 = get_player 2 s'' in
-           assert_equal true (Player.has_equip Types.UnlimitedAttack p1);
-           assert_equal ~printer:string_of_int 4 p2.Player.lives );
          (* ── Rules: Sacrifice ── *)
          ( "Sacrifice opens Say No window" >:: fun _ ->
            let s = two_player_game () |> set_hand 1 [ diam10 ] in

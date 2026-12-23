@@ -1,13 +1,5 @@
 open Types
 
-(*converts equips back to cards for discard pile*)
-let card_of_equip (eq : equipment_type) : card =
-  match eq with
-  | UnlimitedAttack -> { rank = Ace; suit = Spades; color = Black }
-  | BlockHealReverse -> { rank = Ace; suit = Hearts; color = Red }
-  | Unblockable -> { rank = Ace; suit = Clubs; color = Black }
-  | Random50 -> { rank = Ace; suit = Diamonds; color = Red }
-
 (* Determine the special_type based on card rank/suit *)
 let special_type_of_card (c : card) : special_type option =
   match (c.rank, c.suit) with
@@ -27,7 +19,7 @@ let special_type_of_card (c : card) : special_type option =
   | Num 6, Diamonds -> Some Silencer
   | Num 7, Diamonds -> Some DoubleAgent
   | Num 8, Diamonds -> Some SummonLightning
-  | Num 9, Diamonds -> Some Reflector
+  | Num 9, Diamonds -> Some ObtainAttacker
   | Num 10, Diamonds -> Some Sacrifice
   | Jack, _ -> Some Break
   | Queen, _ -> Some Steal
@@ -73,6 +65,7 @@ let effect_of_card (c : card) : card_effect =
   | Special ArrowStorm -> Attack 1
   | Equipment _ | Special _ -> NoEffect
 
+(* Jokers hit everyone exactly once, so life locks don't double them up. *)
 let apply_aoe_life (delta : int) (s : State.t) : State.t =
   List.fold_left
     (fun st p ->
@@ -81,63 +74,6 @@ let apply_aoe_life (delta : int) (s : State.t) : State.t =
         | None -> st
         | Some player ->
             State.update_player (Player.modify_lives delta player) st
-      else st)
-    s s.State.players
-
-let apply_aoe_life_except (actor_id : int) (delta : int) (s : State.t) : State.t
-    =
-  List.fold_left
-    (fun st p ->
-      if p.Player.id <> actor_id && Player.is_alive p then
-        match State.find_player p.Player.id st with
-        | None -> st
-        | Some player ->
-            State.update_player (Player.modify_lives delta player) st
-      else st)
-    s s.State.players
-
-let apply_reduction (s : State.t) : State.t =
-  List.fold_left
-    (fun st p ->
-      if Player.is_alive p then
-        match State.find_player p.Player.id st with
-        | None -> st
-        | Some player ->
-            (* Filter hand to keep only basic cards *)
-            let basic_cards =
-              List.filter
-                (fun card ->
-                  match card_type_of_card card with
-                  | BasicAttack | BasicBlock | BasicHeal -> true
-                  | _ -> false)
-                player.Player.hand
-            in
-            let discard_cards =
-              List.filter
-                (fun card ->
-                  match card_type_of_card card with
-                  | BasicAttack | BasicBlock | BasicHeal -> false
-                  | _ -> true)
-                player.Player.hand
-            in
-            (* Discard the non-basic cards *)
-            let st' =
-              List.fold_left
-                (fun s c -> State.onto_discard c s)
-                st discard_cards
-            in
-            (* Discard equipped cards and remove equips *)
-            let st'' =
-              List.fold_left
-                (fun s eq ->
-                  let card = card_of_equip eq in
-                  State.onto_discard card s)
-                st' player.Player.equips
-            in
-            let player' =
-              { player with Player.hand = basic_cards; equips = [] }
-            in
-            State.update_player player' st''
       else st)
     s s.State.players
 
@@ -155,14 +91,12 @@ let dmg_partner_card (c : card) : card =
   | Num 8 -> { c with rank = Num 7 }
   | _ -> assert false
 
-(* True when [eff] is a valid counter for the given [block_with] requirement. *)
-let can_counter (eff : card_effect) (bw : State.block_type) : bool =
+(* True when [c] is a valid counter for the given [block_with] requirement.
+   Chaos needs a real Attack card, so Arrow Storm doesn't count. *)
+let can_counter (c : card) (bw : State.block_type) : bool =
   match bw with
-  | State.ByBlock -> eff = Block
-  | State.ByAttack -> (
-      match eff with
-      | Attack _ -> true
-      | _ -> false)
+  | State.ByBlock -> card_type_of_card c = BasicBlock
+  | State.ByAttack -> card_type_of_card c = BasicAttack
 
 let counter_name : State.block_type -> string = function
   | State.ByBlock -> "Block"
@@ -175,39 +109,65 @@ let alive_other_players (actor_id : int) (s : State.t) : int list =
       else None)
     s.State.players
 
-(* Check the attack limit and target, then create a pending attack. [msg tid]
-   formats the success message given the resolved target id. *)
-let execute_attack (actor_id : int) (c : card) (target_id : int option)
-    (dmg : int) (block_with : State.block_type) (msg : int -> string)
-    (s : State.t) : (State.t * string, string) result =
-  let actor_unlimited =
+(* A target must be another player who is still alive. *)
+let check_target (name : string) (actor_id : int) (target_id : int option)
+    (s : State.t) : (int, string) result =
+  match target_id with
+  | None -> Error (name ^ " requires a target.")
+  | Some tid when tid = actor_id ->
+      Error (Printf.sprintf "You cannot target yourself with %s." name)
+  | Some tid -> (
+      match State.find_player tid s with
+      | None -> Error "Target player not found."
+      | Some p when not (Player.is_alive p) ->
+          Error "That player is already out."
+      | Some _ -> Ok tid)
+
+(* One attack per round, unless Unlimited Attack is equipped. *)
+let check_attack_limit (actor_id : int) (s : State.t) : (unit, string) result =
+  let unlimited =
     match State.find_player actor_id s with
     | Some p -> Player.has_equip UnlimitedAttack p
     | None -> false
   in
-  if s.State.attacks_used >= 1 && not actor_unlimited then
-    Error "You have already used your one attack this round."
+  if
+    (s.State.attacks_used >= 1 || List.mem actor_id s.State.attacked)
+    && not unlimited
+  then Error "You have already used your one attack this round."
+  else Ok ()
+
+let mark_attacked (actor_id : int) (s : State.t) : State.t =
+  { s with State.attacked = actor_id :: s.State.attacked }
+
+(* Play a basic Attack: opens a pending attack, or snaps a life lock if the two
+   players share one. *)
+let execute_attack (actor_id : int) (c : card) (target_id : int option)
+    (dmg : int) (s : State.t) : (State.t * string, string) result =
+  let ( let* ) = Result.bind in
+  let* () = check_attack_limit actor_id s in
+  let* tid = check_target "Attack" actor_id target_id s in
+  let s' = State.apply_card actor_id c s |> mark_attacked actor_id in
+  let s' =
+    {
+      s' with
+      State.attacks_used = s'.State.attacks_used + 1;
+      attacking = Some c;
+    }
+  in
+  let msg = Printf.sprintf "Player %d attacked player %d!" actor_id tid in
+  if State.partner_of actor_id s = Some tid then
+    Ok (State.break_lock actor_id tid s', msg)
   else
-    match target_id with
-    | None -> Error "An attack requires a target."
-    | Some tid -> (
-        match State.find_player tid s with
-        | None -> Error "Target player not found."
-        | Some _ ->
-            let s' =
-              State.apply_card actor_id c s
-              |> State.set_pending actor_id tid dmg block_with
-              |> fun st ->
-              { st with State.attacks_used = st.State.attacks_used + 1 }
-            in
-            Ok (s', msg tid))
+    Ok
+      ( State.set_pending actor_id tid dmg State.ByBlock s',
+        msg ^ Printf.sprintf " Player %d must block or pass." tid )
 
 let current_pending_target (p : State.pending_attack) : int option =
   match p.target_ids with
   | [] -> None
   | target :: _ -> Some target
 
-let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
+let resolve (actor_id : int) (action : Turn.t) (target_id : int option)
     (s : State.t) : (State.t * string, string) result =
   let ( let* ) = Result.bind in
   let get_player id =
@@ -226,13 +186,6 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
               msg p.State.dmg_actor_id outcome )
     | _ -> Ok (s', msg)
   in
-  let remove_from_discard card (state : State.t) =
-    let rec aux = function
-      | [] -> []
-      | x :: rest -> if x = card then rest else x :: aux rest
-    in
-    { state with discard = aux state.discard }
-  in
   let start_sayno c resolution msg =
     let waiting_on = alive_other_players actor_id s in
     let s' =
@@ -243,7 +196,7 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
     | Some p when p.State.waiting_on = [] -> Ok (State.resolve_sayno s', msg)
     | _ -> Ok (s', msg)
   in
-  let rec handle_normal_turn () =
+  let handle_normal_turn () =
     match action with
     | Turn.Play c -> (
         match card_type_of_card c with
@@ -255,7 +208,11 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
                 State.apply_card actor_id c s
                 |> State.set_pending_targets actor_id targets 1 State.ByAttack
                 |> fun st ->
-                { st with State.attacks_used = st.State.attacks_used + 1 }
+                {
+                  st with
+                  State.attacks_used = st.State.attacks_used + 1;
+                  attacking = Some c;
+                }
               in
               Ok
                 ( s',
@@ -273,40 +230,91 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
                   State.apply_card actor_id c s
                   |> State.set_pending_targets actor_id targets 1 State.ByBlock
                   |> fun st ->
-                  { st with State.attacks_used = st.State.attacks_used + 1 }
+                  {
+                  st with
+                  State.attacks_used = st.State.attacks_used + 1;
+                  attacking = Some c;
+                }
                 in
                 Ok
                   ( s',
                     Printf.sprintf
-                      "Player %d played Arrowstorm: all other players may \
+                      "Player %d played Arrow Storm: all other players may \
                        block or take 1 damage."
                       actor_id )
         | Special GarbageDisposal -> (
             match s.State.discard with
             | [] -> Error "No cards in discard pile to take."
-            | top :: _ -> (
-                let s' = remove_from_discard top s in
-                let s'' = State.apply_card actor_id c s' in
-                match State.find_player actor_id s'' with
-                | None ->
-                    Ok
-                      ( s'',
-                        Printf.sprintf "Player %d played Garbage Disposal."
-                          actor_id )
-                | Some player ->
-                    let player' = Player.force_add top player in
-                    let s''' = State.update_player player' s'' in
-                    Ok
-                      ( s''',
-                        Printf.sprintf
-                          "Player %d took the top card from the discard pile!"
-                          actor_id )))
+            | top :: _ ->
+                start_sayno c (GarbageDisposal top)
+                  (Printf.sprintf
+                     "Player %d played Garbage Disposal to take the top \
+                      discard."
+                     actor_id))
+        | Special LifeLock ->
+            let* tid = check_target "Life Lock" actor_id target_id s in
+            if State.partner_of actor_id s <> None then
+              Error "You are already life-locked."
+            else if State.partner_of tid s <> None then
+              Error "That player is already life-locked."
+            else
+              start_sayno c (LifeLock tid)
+                (Printf.sprintf "Player %d played Life Lock on player %d."
+                   actor_id tid)
+        | Special Silencer ->
+            let* tid = check_target "Silencer" actor_id target_id s in
+            start_sayno c (Silencer tid)
+              (Printf.sprintf "Player %d played Silencer on player %d." actor_id
+                 tid)
+        | Special DoubleAgent ->
+            let* tid = check_target "Double Agent" actor_id target_id s in
+            start_sayno c (DoubleAgent tid)
+              (Printf.sprintf "Player %d played Double Agent on player %d."
+                 actor_id tid)
+        | Special SummonLightning ->
+            let* tid = check_target "Summon Lightning" actor_id target_id s in
+            (* keep the card out of the discard until the flip is done, or a
+               reshuffle could deal it back into the deck *)
+            let hit, s' =
+              State.map_player actor_id (Player.remove_from_hand c) s
+              |> State.judge "Summon Lightning"
+            in
+            let msg =
+              Printf.sprintf "Player %d summoned lightning on player %d!"
+                actor_id tid
+            in
+            if hit then
+              Ok
+                ( State.onto_discard c s'
+                  |> State.change_lives tid (-3)
+                  |> State.note
+                       (Printf.sprintf "Blue! Player %d is struck for 3 lives."
+                          tid),
+                  msg )
+            else
+              (* Hot potato: the card moves on to the player after the target *)
+              let rec index i = function
+                | [] -> 0
+                | p :: rest -> if p.Player.id = tid then i else index (i + 1) rest
+              in
+              let next =
+                List.nth s'.State.players
+                  (State.next_alive_index (index 0 s'.State.players) s')
+              in
+              Ok
+                ( State.update_player (Player.force_add c next) s'
+                  |> State.note
+                       (Printf.sprintf
+                          "Pink. The lightning misses and passes to Player %d."
+                          next.Player.id),
+                  msg )
         | Special DeadMansGamble ->
             let holders =
               List.filter_map
                 (fun p ->
                   if
                     p.Player.id <> actor_id
+                    && Player.is_alive p
                     && List.mem (dmg_partner_card c) p.Player.hand
                   then Some p.Player.id
                   else None)
@@ -315,8 +323,7 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
             start_sayno c
               (DeadMansGamble (c, holders))
               (Printf.sprintf
-                 "Player %d played Dead Man's Gamble. Waiting for possible \
-                  interception."
+                 "Player %d played Dead Man's Gamble."
                  actor_id)
         | Special TwoToMax ->
             let* actor = get_player actor_id in
@@ -328,37 +335,27 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
             else
               start_sayno c (TwoToMax partner)
                 (Printf.sprintf
-                   "Player %d played TwoToMax. Waiting for possible \
-                    interception."
+                   "Player %d played Two to Max."
                    actor_id)
         | Special Reduction ->
-            if target_id <> None then Error "Reduction does not take a target."
-            else
-              let s' = State.apply_card actor_id c s in
-              let s'' = apply_reduction s' in
-              Ok
-                ( s'',
-                  Printf.sprintf
-                    "Player %d played Reduction: all nonbasic cards discarded!"
-                    actor_id )
+            let* tid = check_target "Reduction" actor_id target_id s in
+            start_sayno c (Reduction tid)
+              (Printf.sprintf "Player %d played Reduction on player %d."
+                 actor_id tid)
         | Special HealOrDoubleAttack -> (
             match target_id with
             | None ->
                 start_sayno c (Heal 1)
                   (Printf.sprintf
-                     "Player %d played a heal. Waiting for possible \
-                      interception."
+                     "Player %d played a Heal."
                      actor_id)
-            | Some tid when tid = actor_id ->
-                Error "You cannot attack yourself."
-            | Some tid -> (
+            | Some _ -> (
+                let* tid = check_target "Double Attack" actor_id target_id s in
+                let* () = check_attack_limit actor_id s in
                 let* actor = get_player actor_id in
                 let attack_card_opt =
                   List.find_opt
-                    (fun card ->
-                      match effect_of_card card with
-                      | Attack _ -> true
-                      | _ -> false)
+                    (fun card -> card_type_of_card card = BasicAttack)
                     actor.Player.hand
                 in
                 match attack_card_opt with
@@ -368,28 +365,28 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
                        become a double attack."
                 | Some attack_card -> (
                     let s' = State.apply_card actor_id attack_card s in
-                    let s'' = State.apply_card actor_id c s' in
+                    let s'' =
+                      State.apply_card actor_id c s' |> mark_attacked actor_id
+                    in
                     let waiting_on = alive_other_players actor_id s in
                     let s''' =
                       State.set_pending_sayno actor_id c
-                        (HealOrDoubleAttack tid) waiting_on s''
+                        (HealOrDoubleAttack tid) waiting_on
+                        { s'' with State.attacking = Some attack_card }
                     in
                     match s'''.State.pending_sayno with
                     | Some p when p.State.waiting_on = [] ->
                         Ok
                           ( State.resolve_sayno s''',
                             Printf.sprintf
-                              "Player %d played HealOrDoubleAttack as a double \
-                               attack on player %d! Player %d must block or \
-                               pass."
+                              "Player %d played Henry VIII as a double attack on player %d! \
+                               Player %d must block or pass."
                               actor_id tid tid )
                     | _ ->
                         Ok
                           ( s''',
                             Printf.sprintf
-                              "Player %d played HealOrDoubleAttack as a double \
-                               attack on player %d. Waiting for possible \
-                               interception."
+                              "Player %d played Henry VIII as a double attack on player %d."
                               actor_id tid ))))
         | Special SayNo -> Error "Say No can only be played as a response."
         | Special Reversify ->
@@ -397,105 +394,65 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
         | Special Diplomacy ->
             start_sayno c (Diplomacy [])
               (Printf.sprintf
-                 "Player %d played Diplomacy. Waiting for responses." actor_id)
+                 "Player %d played Diplomacy." actor_id)
         | Special Draw2 ->
-            let s' = State.apply_card actor_id c s in
-            let s'' =
-              match State.find_player actor_id s' with
-              | None -> s'
-              | Some actor ->
-                  let actor', state' = State.draw_one actor s' in
-                  State.update_player actor' state'
-            in
-            let s''' =
-              match State.find_player actor_id s'' with
-              | None -> s''
-              | Some actor ->
-                  let actor', state' = State.draw_one actor s'' in
-                  State.update_player actor' state'
-            in
-            Ok
-              ( s''',
-                Printf.sprintf "Player %d played Draw 2: they drew 2 cards!"
-                  actor_id )
-        | Special Reflector ->
-            Error "Reflector can only be played as a response."
+            start_sayno c Draw2
+              (Printf.sprintf "Player %d played Draw 2." actor_id)
+        | Special ObtainAttacker ->
+            Error "Obtain Attacker can only be played when you're attacked."
         | Special Sacrifice ->
             start_sayno c Sacrifice
               (Printf.sprintf
-                 "Player %d played Sacrifice. Waiting for possible \
-                  interception."
+                 "Player %d played Sacrifice."
                  actor_id)
-        | Special Steal -> (
-            match target_id with
-            | None -> Error "Steal requires a target."
-            | Some tid when tid = actor_id ->
-                Error "You cannot steal from yourself."
-            | Some tid -> (
-                match State.find_player tid s with
-                | None -> Error "Target player not found."
-                | Some _ ->
-                    start_sayno c (Steal tid)
-                      (Printf.sprintf
-                         "Player %d played Steal on player %d. Waiting for \
-                          possible interception."
-                         actor_id tid)))
-        | Special Break -> (
-            match target_id with
-            | None -> Error "Break requires a target."
-            | Some tid when tid = actor_id -> Error "You cannot break yourself."
-            | Some tid -> (
-                match State.find_player tid s with
-                | None -> Error "Target player not found."
-                | Some _ ->
-                    start_sayno c (Break tid)
-                      (Printf.sprintf
-                         "Player %d played Break on player %d. Waiting for \
-                          possible interception."
-                         actor_id tid)))
+        | Special Steal ->
+            let* tid = check_target "Steal" actor_id target_id s in
+            start_sayno c (Steal tid)
+              (Printf.sprintf "Player %d played Steal on player %d." actor_id
+                 tid)
+        | Special Break ->
+            let* tid = check_target "Break" actor_id target_id s in
+            start_sayno c (Break tid)
+              (Printf.sprintf "Player %d played Break on player %d." actor_id
+                 tid)
         | Special BlackJoker ->
             let s' =
               State.apply_card actor_id c s
-              |> apply_aoe_life (-1) |> State.onto_discard c
+              |> apply_aoe_life (-1)
               |> State.check_game_over
             in
             Ok
               ( s',
                 Printf.sprintf
-                  "Player %d played the black joker: all players lose 1 life."
+                  "Player %d played Devil: all players lose 1 life."
                   actor_id )
         | Special RedJoker ->
             let s' =
               State.apply_card actor_id c s
-              |> apply_aoe_life 1 |> State.onto_discard c
+              |> apply_aoe_life 1
               |> State.check_game_over
             in
             Ok
               ( s',
                 Printf.sprintf
-                  "Player %d played the red joker: all players gain 1 life."
+                  "Player %d played Angel: all players gain 1 life."
                   actor_id )
         | Equipment eq_type ->
+            let* actor = get_player actor_id in
+            if Player.has_equip eq_type actor then
+              Error "You already have that equipped."
+            else
             start_sayno c (State.Equip eq_type)
-              (Printf.sprintf
-                 "Player %d played an equipment card. Waiting for possible \
-                  interception."
-                 actor_id)
+              (Printf.sprintf "Player %d wants to equip %s." actor_id
+                 (State.equip_name eq_type))
         | _ -> (
             match effect_of_card c with
             | Attack dmg ->
-                execute_attack actor_id c target_id dmg State.ByBlock
-                  (fun tid ->
-                    Printf.sprintf
-                      "Player %d attacked player %d! Player %d must block or \
-                       pass."
-                      actor_id tid tid)
-                  s
+                execute_attack actor_id c target_id dmg s
             | Heal amt ->
                 start_sayno c (Heal amt)
                   (Printf.sprintf
-                     "Player %d played a heal. Waiting for possible \
-                      interception."
+                     "Player %d played a Heal."
                      actor_id)
             | Block ->
                 let actor_bhr =
@@ -506,8 +463,7 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
                 if actor_bhr then
                   start_sayno c (Heal 1)
                     (Printf.sprintf
-                       "Player %d played a block as a heal (BlockHealReverse). \
-                        Waiting for possible interception."
+                       "Player %d played a Block as a Heal."
                        actor_id)
                 else Error "No attack is pending — nothing to block."
             | NoEffect -> Error "That card has no effect yet."))
@@ -517,7 +473,99 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
             Printf.sprintf "Player %d discarded a card." actor_id )
     | Turn.Pass -> Ok (s, Printf.sprintf "Player %d passed." actor_id)
   in
-  let rec handle_sayno_window () =
+  let handle_attack_or_turn () =
+    match s.State.pending with
+    | Some p -> (
+        match current_pending_target p with
+        | Some target when target = actor_id -> (
+            let attacker_unblockable =
+              match State.find_player p.State.attacker_id s with
+              | Some atk -> Player.has_equip Unblockable atk
+              | None -> false
+            in
+            match action with
+            | Turn.Play c when card_type_of_card c = Special ObtainAttacker -> (
+                (* not a block: the hit costs a life, so it works even against
+                   Unblockable. Only one player can take each attacking card. *)
+                match s.State.attacking with
+                | Some prize when List.mem prize s.State.discard ->
+                    let s' =
+                      State.apply_card actor_id c s
+                      |> State.remove_from_discard prize
+                      |> State.map_player actor_id (Player.force_add prize)
+                      |> State.change_lives actor_id (-1)
+                      |> State.clear_pending
+                    in
+                    Ok
+                      ( { s' with State.attacking = None },
+                        Printf.sprintf
+                          "Player %d took the hit and obtained the attacking \
+                           card!"
+                          actor_id )
+                | _ -> Error "Someone already took the attacking card.")
+            | Turn.Play c ->
+                if attacker_unblockable then
+                  Error
+                    "The attacker has Unblockable equipped — you cannot block. \
+                     Pass to take the damage (or let your 50/50 activate)."
+                else
+                  let defender_bhr =
+                    match State.find_player actor_id s with
+                    | Some p -> Player.has_equip BlockHealReverse p
+                    | None -> false
+                  in
+                  let counters =
+                    can_counter c p.State.block_with
+                    || defender_bhr
+                       && p.State.block_with = State.ByBlock
+                       && card_type_of_card c = BasicHeal
+                  in
+                  if counters then
+                    let s' =
+                      State.apply_card actor_id c s |> State.clear_pending
+                    in
+                    Ok
+                      ( s',
+                        Printf.sprintf "Player %d blocked the attack!" actor_id
+                      )
+                  else
+                    Error
+                      (Printf.sprintf
+                         "You can only play a %s card in response to this \
+                          attack, or Pass to take the damage."
+                         (counter_name p.State.block_with))
+            | Turn.Pass ->
+                let* target_p = get_player actor_id in
+                let has_50_50 = Player.has_equip Random50 target_p in
+                let took_hit, s =
+                  if has_50_50 then State.judge "50/50" s else (true, s)
+                in
+                if not took_hit then
+                  Ok
+                    ( State.clear_pending s,
+                      Printf.sprintf
+                        "Player %d's 50/50 flipped pink. The attack was blocked!"
+                        actor_id )
+                else
+                  let s' =
+                    State.change_lives actor_id (-p.State.damage) s
+                    |> State.clear_pending
+                  in
+                  Ok
+                    ( s',
+                      Printf.sprintf "Player %d took %d damage!" actor_id
+                        p.State.damage )
+            | Turn.Discard _ ->
+                Error
+                  "Cannot discard while an attack is pending — block or pass.")
+        | Some target ->
+            Error
+              (Printf.sprintf "Waiting for player %d to respond to the attack."
+                 target)
+        | None -> Error "Invalid pending attack target list.")
+    | None -> handle_normal_turn ()
+  in
+  let handle_sayno_window () =
     match s.State.pending_sayno with
     | Some p when p.State.waiting_on = [] ->
         Ok (State.resolve_sayno s, "Pending Interception resolved.")
@@ -533,7 +581,7 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
                 match State.find_player actor_id s' with
                 | None -> s'
                 | Some responder ->
-                    let s'' = remove_from_discard p.State.source_card s' in
+                    let s'' = State.remove_from_discard p.State.source_card s' in
                     State.update_player
                       (Player.force_add p.State.source_card responder)
                       s''
@@ -543,23 +591,7 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
                   Printf.sprintf
                     "Player %d reversed the action and took the card!" actor_id
                 )
-            else if card_type_of_card c = Special Reflector then
-              let s' = State.apply_card actor_id c s in
-              let s'' = State.resolve_sayno s' in
-              let s''' =
-                match State.find_player actor_id s'' with
-                | None -> s''
-                | Some responder ->
-                    State.update_player (Player.modify_lives (-1) responder) s''
-              in
-              Ok
-                ( s''',
-                  Printf.sprintf
-                    "Player %d reflected the action and lost 1 life." actor_id
-                )
             else if
-              p.State.resolution = Diplomacy []
-              ||
               match p.State.resolution with
               | Diplomacy _ -> true
               | _ -> false
@@ -593,7 +625,7 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
               Ok (s', Printf.sprintf "Player %d said no!" actor_id)
             else
               Error
-                "You can only play Say No, Reversify, Reflector, or pass \
+                "You can only play Say No, Reversify, or pass \
                  during this response."
         | Turn.Pass -> (
             let s' = State.sayno_respond actor_id false s in
@@ -613,87 +645,8 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
     | Some p ->
         Error
           (Printf.sprintf "Waiting for player %d to respond to Interception."
-             p.State.source_id)
+             (List.hd p.State.waiting_on))
     | None -> handle_attack_or_turn ()
-  and handle_attack_or_turn () =
-    match s.State.pending with
-    | Some p -> (
-        match current_pending_target p with
-        | Some target when target = actor_id -> (
-            let attacker_unblockable =
-              match State.find_player p.State.attacker_id s with
-              | Some atk -> Player.has_equip Unblockable atk
-              | None -> false
-            in
-            match action with
-            | Turn.Play c ->
-                if attacker_unblockable then
-                  Error
-                    "The attacker has Unblockable equipped — you cannot block. \
-                     Pass to take the damage (or let your 50/50 activate)."
-                else
-                  let eff = effect_of_card c in
-                  let defender_bhr =
-                    match State.find_player actor_id s with
-                    | Some p -> Player.has_equip BlockHealReverse p
-                    | None -> false
-                  in
-                  let counters =
-                    can_counter eff p.State.block_with
-                    || defender_bhr
-                       && p.State.block_with = State.ByBlock
-                       &&
-                       match eff with
-                       | Heal _ -> true
-                       | _ -> false
-                  in
-                  if counters then
-                    let s' =
-                      State.apply_card actor_id c s |> State.clear_pending
-                    in
-                    Ok
-                      ( s',
-                        Printf.sprintf "Player %d blocked the attack!" actor_id
-                      )
-                  else
-                    Error
-                      (Printf.sprintf
-                         "You can only play a %s card in response to this \
-                          attack, or Pass to take the damage."
-                         (counter_name p.State.block_with))
-            | Turn.Pass ->
-                let* target_p = get_player actor_id in
-                let has_50_50 = Player.has_equip Random50 target_p in
-                if has_50_50 && Random.bool () then
-                  let s' = s |> State.clear_pending in
-                  Ok
-                    ( s',
-                      Printf.sprintf
-                        "Player %d's 50/50 activated — the attack was blocked!"
-                        actor_id )
-                else
-                  let target_p' =
-                    Player.modify_lives (-p.State.damage) target_p
-                  in
-                  let s' =
-                    s
-                    |> State.update_player target_p'
-                    |> State.clear_pending |> State.check_game_over
-                  in
-                  Ok
-                    ( s',
-                      Printf.sprintf
-                        "Player %d took %d damage! (%d lives remaining)"
-                        actor_id p.State.damage target_p'.Player.lives )
-            | Turn.Discard _ ->
-                Error
-                  "Cannot discard while an attack is pending — block or pass.")
-        | Some target ->
-            Error
-              (Printf.sprintf "Waiting for player %d to respond to the attack."
-                 target)
-        | None -> Error "Invalid pending attack target list.")
-    | None -> handle_normal_turn ()
   in
   match s.State.pending_dmg with
   | Some pdmg when List.mem actor_id pdmg.State.waiting_on -> (
@@ -715,3 +668,14 @@ let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
           Error "Cannot discard during a Dead Man's Gamble response.")
   | Some _ -> Error "Waiting for Dead Man's Gamble responses."
   | None -> handle_sayno_window ()
+
+let resolve_action (actor_id : int) (action : Turn.t) (target_id : int option)
+    (s : State.t) : (State.t * string, string) result =
+  let s = { s with State.notes = []; last_judgment = None } in
+  match action with
+  | Turn.Play _ when List.mem actor_id s.State.silenced ->
+      Error "You are silenced and can't play cards for the rest of this round."
+  | _ ->
+      Result.map
+        (fun (s', msg) -> (State.settle s', msg))
+        (resolve actor_id action target_id s)

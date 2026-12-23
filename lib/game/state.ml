@@ -44,6 +44,12 @@ type pending_sayno_effect =
   | Break of int
   | HealOrDoubleAttack of int
   | Equip of Types.equipment_type
+  | GarbageDisposal of Types.card (* the card that was on top when played *)
+  | Draw2
+  | Reduction of int
+  | LifeLock of int
+  | Silencer of int
+  | DoubleAgent of int
 
 let card_of_equip (eq : Types.equipment_type) : Types.card =
   match eq with
@@ -56,21 +62,24 @@ let card_of_equip (eq : Types.equipment_type) : Types.card =
   | Types.Random50 ->
       { Types.rank = Types.Ace; suit = Types.Diamonds; color = Types.Red }
 
-let equip_type_of_ace (c : Types.card) : Types.equipment_type option =
-  match c.Types.rank with
-  | Types.Ace -> (
-      match c.Types.suit with
-      | Types.Spades -> Some Types.UnlimitedAttack
-      | Types.Hearts -> Some Types.BlockHealReverse
-      | Types.Clubs -> Some Types.Unblockable
-      | Types.Diamonds -> Some Types.Random50)
-  | _ -> None
+let equip_name : Types.equipment_type -> string = function
+  | UnlimitedAttack -> "Unlimited Attack"
+  | BlockHealReverse -> "Block/Heal Reverse"
+  | Unblockable -> "Unblockable"
+  | Random50 -> "50/50"
 
 type pending_sayno = {
   source_id : int;
   source_card : Types.card;
   waiting_on : int list;
   resolution : pending_sayno_effect;
+}
+
+(* The most recent judgment flip, kept so clients can show it. *)
+type judgment = {
+  reason : string;
+  flipped : Types.card;
+  passed : bool; (* black = passed *)
 }
 
 type t = {
@@ -90,6 +99,19 @@ type t = {
   pending_sayno : pending_sayno option;
   (* how many attacks the current player has used this round *)
   attacks_used : int;
+  (* players who already spent their one attack this round *)
+  attacked : int list;
+  (* players silenced until the end of the round *)
+  silenced : int list;
+  (* life-locked pairs *)
+  life_links : (int * int) list;
+  (* Double Agent: (viewer, target, the target's hand when it was revealed) *)
+  reveals : (int * int * card list) list;
+  last_judgment : judgment option;
+  (* outcomes of the latest action, newest first, for the game log *)
+  notes : string list;
+  (* the card behind the pending attack, until someone obtains it *)
+  attacking : card option;
 }
 
 let make () =
@@ -104,6 +126,13 @@ let make () =
     pending_dmg = None;
     pending_sayno = None;
     attacks_used = 0;
+    attacked = [];
+    silenced = [];
+    life_links = [];
+    reveals = [];
+    last_judgment = None;
+    notes = [];
+    attacking = None;
   }
 
 let add_player (p : Player.t) (s : t) : (t, string) result =
@@ -129,11 +158,24 @@ let update_player (p : Player.t) (s : t) : t =
 
 let current_player (s : t) : Player.t option = List.nth_opt s.players s.turn
 
+(* Index of the next alive player after position [from] in turn order. Falls
+   back to the plain next index if nobody is alive. *)
+let next_alive_index (from : int) (s : t) : int =
+  let n = List.length s.players in
+  let rec go k =
+    if k > n then (from + 1) mod n
+    else
+      let i = (from + k) mod n in
+      if Player.is_alive (List.nth s.players i) then i else go (k + 1)
+  in
+  go 1
+
 (* Advances turn to the next alive player and resets the per-turn attack
    counter. *)
 let next_turn (s : t) : t =
-  let n = List.length s.players in
-  { s with turn = (s.turn + 1) mod n; attacks_used = 0 }
+  { s with turn = next_alive_index s.turn s; attacks_used = 0 }
+
+let note (msg : string) (s : t) : t = { s with notes = msg :: s.notes }
 
 let set_pending (attacker_id : int) (target_id : int) (damage : int)
     (block_with : block_type) (s : t) : t =
@@ -171,16 +213,12 @@ let start_game (s : t) : t =
       ([], shuffled) s.players
   in
   {
-    s with
+    (make ()) with
     players;
     deck = remaining_deck;
     discard = [];
     status = InProgress;
     round = Some Action;
-    pending = None;
-    pending_dmg = None;
-    pending_sayno = None;
-    attacks_used = 0;
   }
 
 let check_game_over (s : t) : t =
@@ -222,8 +260,83 @@ let do_draw_phase (s : t) : t =
         update_player p' st')
     s s.players
 
+(* Clears everything that only lasts one round. *)
+let begin_round (s : t) : t =
+  { s with attacked = []; attacks_used = 0; silenced = []; reveals = [] }
+
 let onto_discard (c : Types.card) (s : t) : t =
   { s with discard = c :: s.discard }
+
+(* Removes one copy of [card] from the discard pile. *)
+let remove_from_discard (card : Types.card) (s : t) : t =
+  let rec aux = function
+    | [] -> []
+    | x :: rest -> if x = card then rest else x :: aux rest
+  in
+  { s with discard = aux s.discard }
+
+(* ── Life lock and life changes ── *)
+
+let partner_of (id : int) (s : t) : int option =
+  List.find_map
+    (fun (a, b) ->
+      if a = id then Some b else if b = id then Some a else None)
+    s.life_links
+
+let unlink (id : int) (s : t) : t =
+  {
+    s with
+    life_links = List.filter (fun (a, b) -> a <> id && b <> id) s.life_links;
+  }
+
+let map_player (id : int) (f : Player.t -> Player.t) (s : t) : t =
+  match find_player id s with
+  | None -> s
+  | Some p -> update_player (f p) s
+
+(* Changes [id]'s lives by [delta]; a life-locked partner changes equally. *)
+let change_lives (id : int) (delta : int) (s : t) : t =
+  let change i st =
+    match find_player i st with
+    | Some p when Player.is_alive p ->
+        update_player (Player.modify_lives delta p) st
+    | _ -> st
+  in
+  let s' = change id s in
+  match partner_of id s with
+  | None -> s'
+  | Some other ->
+      change other s'
+      |> note
+           (Printf.sprintf "Life Lock: Player %d %s %d too." other
+              (if delta < 0 then "loses" else "gains")
+              (abs delta))
+
+(* A locked player attacked their partner: the lock snaps and both lose 1. *)
+let break_lock (a : int) (b : int) (s : t) : t =
+  unlink a s |> change_lives a (-1) |> change_lives b (-1)
+  |> note
+       (Printf.sprintf
+          "The Life Lock between Player %d and Player %d snaps! Both lose 1 \
+           life."
+          a b)
+
+(* ── Judgment ── *)
+
+(* Flips the top card of the deck onto the discard pile. Black passes. *)
+let judge (reason : string) (s : t) : bool * t =
+  let s = reshuffle_if_empty s in
+  match s.deck with
+  | [] -> (false, note "No cards left to judge with." s)
+  | flipped :: rest ->
+      let passed = flipped.color = Black in
+      ( passed,
+        {
+          s with
+          deck = rest;
+          discard = flipped :: s.discard;
+          last_judgment = Some { reason; flipped; passed };
+        } )
 
 let apply_card (actor_id : int) (c : Types.card) (s : t) : t =
   match find_player actor_id s with
@@ -273,7 +386,7 @@ let dmg_respond (responder_id : int) (played : bool) (s : t) : t =
             };
       }
 
-let sayno_respond (responder_id : int) (played : bool) (s : t) : t =
+let sayno_respond (responder_id : int) (_played : bool) (s : t) : t =
   match s.pending_sayno with
   | None -> s
   | Some psay ->
@@ -307,157 +420,227 @@ let diplomacy_join (joiner_id : int) (played_card : Types.card) (s : t) : t =
 let resolve_dmg (s : t) : t =
   match s.pending_dmg with
   | None -> s
-  | Some pdmg -> (
-      let s' = { s with pending_dmg = None } in
-      match find_player pdmg.dmg_actor_id s' with
-      | None -> s'
-      | Some actor ->
-          let delta = if pdmg.any_triggered then -1 else 1 in
-          update_player (Player.modify_lives delta actor) s' |> check_game_over)
+  | Some pdmg ->
+      { s with pending_dmg = None }
+      |> change_lives pdmg.dmg_actor_id (if pdmg.any_triggered then -1 else 1)
+      |> check_game_over
+
+let is_basic (c : Types.card) : bool =
+  match (c.rank, c.suit) with
+  | Num _, (Spades | Hearts) -> true
+  | _ -> false
+
+(* Takes one random card from [target]'s hand or equips. Hand cards and equips
+   are kept apart so an Ace in hand is never confused with an equipped one. *)
+let take_random (target : Player.t) (s : t) : (Types.card * t) option =
+  let pool =
+    List.map (fun c -> `Hand c) target.Player.hand
+    @ List.map (fun e -> `Equip e) target.Player.equips
+  in
+  match pool with
+  | [] -> None
+  | _ -> (
+      match List.nth pool (Random.int (List.length pool)) with
+      | `Hand c -> Some (c, update_player (Player.remove_from_hand c target) s)
+      | `Equip e ->
+          Some
+            (card_of_equip e, update_player (Player.remove_equip e target) s))
+
+(* Everyone passes the card they played to the next participant; the last
+   joiner's card comes back around to the player who started. *)
+let resolve_diplomacy source_id source_card joins (s : t) : t =
+  let joiners = List.rev joins in
+  let participants = (source_id, source_card) :: joiners in
+  let s =
+    List.fold_left (fun st (id, _) -> change_lives id 1 st) s participants
+  in
+  if joiners = [] then s
+  else
+    let n = List.length participants in
+    let s =
+      List.fold_left
+        (fun st (_, c) -> remove_from_discard c st)
+        s participants
+    in
+    List.mapi (fun i (_, c) -> (fst (List.nth participants ((i + 1) mod n)), c))
+      participants
+    |> List.fold_left
+         (fun st (id, c) -> map_player id (Player.force_add c) st)
+         s
 
 let resolve_sayno (s : t) : t =
   match s.pending_sayno with
   | None -> s
-  | Some psay -> (
-      let s' = { s with pending_sayno = None } in
-      let remove_from_discard card state =
-        let rec aux = function
-          | [] -> []
-          | x :: rest -> if x = card then rest else x :: aux rest
-        in
-        { state with discard = aux state.discard }
-      in
-      match psay.resolution with
-      | Heal amt -> (
-          match find_player psay.source_id s' with
-          | None -> s'
-          | Some actor ->
-              update_player (Player.modify_lives amt actor) s'
-              |> check_game_over)
-      | TwoToMax partner -> (
-          match find_player psay.source_id s' with
-          | None -> s'
-          | Some actor ->
-              let actor' =
-                Player.remove_from_hand partner actor |> Player.set_max_lives 1
-              in
-              update_player actor' s' |> onto_discard partner
-              |> onto_discard psay.source_card)
-      | DeadMansGamble (played_card, holders) ->
-          if holders = [] then
-            match find_player psay.source_id s' with
-            | None -> s'
-            | Some actor ->
-                update_player (Player.modify_lives 1 actor) s'
-                |> check_game_over
-          else set_pending_dmg psay.source_id played_card holders s'
-      | Sacrifice -> (
-          match find_player psay.source_id s' with
-          | None -> s'
-          | Some actor ->
-              let actor' =
-                Player.modify_lives (-3) actor |> Player.set_max_lives 1
-              in
-              update_player actor' s' |> check_game_over)
-      | Steal target_id -> (
-          match find_player psay.source_id s' with
-          | None -> s'
-          | Some actor -> (
-              match find_player target_id s' with
-              | None -> s'
-              | Some target -> (
-                  let equip_cards =
-                    List.map card_of_equip target.Player.equips
-                  in
-                  let pool = target.Player.hand @ equip_cards in
-                  match pool with
-                  | [] -> s'
-                  | _ ->
-                      let idx = Random.int (List.length pool) in
-                      let rec pick i = function
-                        | [] -> assert false
-                        | x :: xs -> if i = 0 then x else pick (i - 1) xs
-                      in
-                      let stolen = pick idx pool in
-                      let target' =
-                        match equip_type_of_ace stolen with
-                        | Some eq -> Player.remove_equip eq target
-                        | None -> Player.remove_from_hand stolen target
-                      in
-                      let actor' = Player.force_add stolen actor in
-                      update_player actor' (update_player target' s'))))
-      | Break target_id -> (
-          match find_player psay.source_id s' with
-          | None -> s'
-          | Some _ -> (
-              match find_player target_id s' with
-              | None -> s'
-              | Some target -> (
-                  let equip_cards =
-                    List.map card_of_equip target.Player.equips
-                  in
-                  let pool = target.Player.hand @ equip_cards in
-                  match pool with
-                  | [] -> s'
-                  | _ ->
-                      let idx = Random.int (List.length pool) in
-                      let rec pick i = function
-                        | [] -> assert false
-                        | x :: xs -> if i = 0 then x else pick (i - 1) xs
-                      in
-                      let broken = pick idx pool in
-                      let target' =
-                        match equip_type_of_ace broken with
-                        | Some eq -> Player.remove_equip eq target
-                        | None -> Player.remove_from_hand broken target
-                      in
-                      update_player target' (onto_discard broken s'))))
-      | HealOrDoubleAttack target_id ->
-          let s'' = set_pending psay.source_id target_id 2 ByBlock s' in
-          { s'' with attacks_used = s''.attacks_used + 1 }
-      | Diplomacy joins ->
-          let joiners = List.rev joins in
-          (* [first_joiner; ...; last_joiner] *)
-          let all_players = (psay.source_id, psay.source_card) :: joiners in
-          let s'' = s' in
-          let s''' =
-            List.fold_left
-              (fun st (id, _) ->
-                match find_player id st with
-                | None -> st
-                | Some player -> update_player (Player.modify_lives 1 player) st)
-              s'' all_players
-          in
-          let rec swap_cards st i =
-            if i >= List.length all_players - 1 then st
+  | Some psay ->
+      let src = psay.source_id in
+      let s = { s with pending_sayno = None } in
+      let s =
+        match psay.resolution with
+        | Heal amt ->
+            change_lives src amt s
+            |> note (Printf.sprintf "Player %d healed." src)
+        | TwoToMax partner ->
+            map_player src
+              (fun p ->
+                Player.remove_from_hand partner p |> Player.set_max_lives 1)
+              s
+            |> onto_discard partner
+            |> note
+                 (Printf.sprintf "Player %d's maximum lives go up by 1!" src)
+        | DeadMansGamble (played_card, holders) ->
+            if holders = [] then change_lives src 1 s
+            else set_pending_dmg src played_card holders s
+        | Sacrifice ->
+            change_lives src (-3) s
+            |> map_player src (Player.set_max_lives 1)
+            |> note
+                 (Printf.sprintf
+                    "Player %d loses 3 lives; their maximum goes up by 1." src)
+        | Steal target_id -> (
+            match find_player target_id s with
+            | None -> s
+            | Some target -> (
+                match take_random target s with
+                | None -> note "There was nothing to steal." s
+                | Some (c, s') ->
+                    map_player src (Player.force_add c) s'
+                    |> note
+                         (Printf.sprintf "Player %d stole a card from Player %d."
+                            src target_id)))
+        | Break target_id -> (
+            match find_player target_id s with
+            | None -> s
+            | Some target -> (
+                match take_random target s with
+                | None -> note "There was nothing to break." s
+                | Some (c, s') ->
+                    onto_discard c s'
+                    |> note
+                         (Printf.sprintf "Player %d lost a card to Break."
+                            target_id)))
+        | HealOrDoubleAttack target_id ->
+            if partner_of src s = Some target_id then
+              break_lock src target_id s
             else
-              let id1, card1 = List.nth all_players i in
-              let id2, card2 = List.nth all_players (i + 1) in
-              let st =
-                match find_player id1 st with
-                | None -> st
-                | Some player ->
-                    update_player (Player.force_add card2 player) st
-              in
-              let st =
-                match find_player id2 st with
-                | None -> st
-                | Some player ->
-                    update_player (Player.force_add card1 player) st
-              in
-              swap_cards st (i + 1)
+              let s' = set_pending src target_id 2 ByBlock s in
+              { s' with attacks_used = s'.attacks_used + 1 }
+        | Diplomacy joins -> resolve_diplomacy src psay.source_card joins s
+        | Equip eq ->
+            (* the Ace now sits in front of the player, not in the discard *)
+            remove_from_discard psay.source_card s
+            |> map_player src (Player.add_equip eq)
+            |> note (Printf.sprintf "Player %d equipped %s." src (equip_name eq))
+        | GarbageDisposal c ->
+            if List.mem c s.discard then
+              remove_from_discard c s
+              |> map_player src (Player.force_add c)
+              |> note
+                   (Printf.sprintf "Player %d took the top discard." src)
+            else s
+        | Draw2 -> (
+            match find_player src s with
+            | None -> s
+            | Some p ->
+                let p, s = draw_one p s in
+                let p, s = draw_one p s in
+                update_player p s
+                |> note (Printf.sprintf "Player %d drew 2 cards." src))
+        | Reduction target_id -> (
+            match find_player target_id s with
+            | None -> s
+            | Some target ->
+                let keep, lose = List.partition is_basic target.Player.hand in
+                let lose = lose @ List.map card_of_equip target.Player.equips in
+                update_player { target with hand = keep; equips = [] } s
+                |> (fun st ->
+                     List.fold_left (fun st c -> onto_discard c st) st lose)
+                |> note
+                     (Printf.sprintf "Player %d discarded %d non-basic card(s)."
+                        target_id (List.length lose)))
+        | LifeLock target_id ->
+            { s with life_links = (src, target_id) :: s.life_links }
+            |> note
+                 (Printf.sprintf "Player %d and Player %d are now life-locked."
+                    src target_id)
+        | Silencer target_id ->
+            let hit, s = judge "Silencer" s in
+            if hit then
+              { s with silenced = target_id :: s.silenced }
+              |> note
+                   (Printf.sprintf
+                      "Blue! Player %d can't play cards for the rest of the \
+                       round."
+                      target_id)
+            else note "Pink. The Silencer has no effect." s
+        | DoubleAgent target_id -> (
+            let hit, s = judge "Double Agent" s in
+            match find_player target_id s with
+            | Some target when hit ->
+                {
+                  s with
+                  reveals = (src, target_id, target.Player.hand) :: s.reveals;
+                }
+                |> note
+                     (Printf.sprintf
+                        "Blue! Player %d reveals their hand to Player %d."
+                        target_id src)
+            | _ -> note "Pink. The Double Agent learns nothing." s)
+      in
+      check_game_over s
+
+(* ── Settling ── *)
+
+(* Dead players' cards go to the discard pile and their locks dissolve. *)
+let bury_dead (s : t) : t =
+  List.fold_left
+    (fun st p ->
+      if Player.is_alive p then st
+      else
+        let cards =
+          p.Player.hand @ List.map card_of_equip p.Player.equips
+        in
+        if cards = [] && partner_of p.Player.id st = None then st
+        else
+          let st =
+            List.fold_left (fun st c -> onto_discard c st) st cards
           in
-          let s'''' = swap_cards s''' 0 in
-          let all_cards = List.map snd joiners in
-          let s''''' =
-            List.fold_left
-              (fun st card -> remove_from_discard card st)
-              s'''' all_cards
-          in
-          s''''' |> check_game_over
-      | Equip eq_type -> (
-          match find_player psay.source_id s' with
-          | None -> s'
-          | Some actor ->
-              let actor' = Player.add_equip eq_type actor in
-              update_player actor' s'))
+          update_player { p with hand = []; equips = [] } st
+          |> unlink p.Player.id)
+    s s.players
+
+let rec settle (s : t) : t =
+  let s = bury_dead s in
+  let alive id =
+    match find_player id s with
+    | Some p -> Player.is_alive p
+    | None -> false
+  in
+  let pending =
+    match s.pending with
+    | None -> None
+    | Some p -> (
+        match List.filter alive p.target_ids with
+        | [] -> None
+        | target_ids -> Some { p with target_ids })
+  in
+  let pending_dmg =
+    match s.pending_dmg with
+    | Some p when alive p.dmg_actor_id ->
+        Some { p with waiting_on = List.filter alive p.waiting_on }
+    | _ -> None
+  in
+  let pending_sayno =
+    match s.pending_sayno with
+    | Some p when alive p.source_id ->
+        Some { p with waiting_on = List.filter alive p.waiting_on }
+    | _ -> None
+  in
+  let s = { s with pending; pending_dmg; pending_sayno } in
+  match (pending_dmg, pending_sayno) with
+  | Some { waiting_on = []; _ }, _ -> settle (resolve_dmg s)
+  | _, Some { waiting_on = []; _ } -> settle (resolve_sayno s)
+  | _ ->
+      (* While an area attack is still being answered the game isn't over: later
+         targets may fall too, which makes it a draw. *)
+      if pending <> None then { s with status = InProgress }
+      else check_game_over s

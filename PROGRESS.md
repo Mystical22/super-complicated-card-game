@@ -1,5 +1,20 @@
 # Progress Log
 
+## 2026-12-22 (Isabella, with Claude)
+
+- Finished the remaining cards: Life Lock (5♣), Silencer (6♦), Double Agent (7♦), Summon Lightning (8♦)
+- Added judgment (flip the top card); 50/50 now uses it instead of a coin toss
+- Reduction now hits one target, and Reduction, Draw 2 and Garbage Disposal open a Say No window, as in RULES.md
+- Fixed the attack limit, which reset every turn instead of every round
+- Fixed cards being duplicated by Two to Max, Jokers, equips, Steal/Break on an Ace in hand, and Diplomacy with 3+ players
+- Dead players are skipped and their cards go to the discard pile
+- Reflector waits for everyone else to answer before the card resolves
+- Servers now seed the shuffle; before, every game dealt the same cards
+- Added `Session`: turn rotation, discard phase, ready-up, leaving
+- Replaced Reflector (9♦) with Obtain Attacker, from the original deck: lose 1 life, take the attacking card
+- Redrew all 54 cards from Isabella's sketches in one style (`art/`) and redesigned the card layout
+- Added the web version (`web/`), a Dockerfile and a Render blueprint
+
 ## 2026-05-02 (Olric)
 
 - implemented equipment cards (Ace cards)

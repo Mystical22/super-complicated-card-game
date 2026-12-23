@@ -1,0 +1,9 @@
+# Render Blueprint: https://render.com/docs/infrastructure-as-code
+services:
+  - type: web
+    name: super-complicated-card-game
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    # Games live in memory, so this must stay at one instance.
+    numInstances: 1

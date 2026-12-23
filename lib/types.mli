@@ -50,7 +50,7 @@ and special_type =
   | Silencer
   | DoubleAgent
   | SummonLightning
-  | Reflector
+  | ObtainAttacker
   | Sacrifice
   | BlackJoker
   | RedJoker

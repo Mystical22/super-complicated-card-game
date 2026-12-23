@@ -243,6 +243,10 @@ let rec action_phase_loop passes_in_a_row =
                   | Ok (new_state, event_msg) ->
                       game_state := new_state;
                       let* () = broadcast_to_all event_msg in
+                      let* () =
+                        Lwt_list.iter_s broadcast_to_all
+                          (List.rev new_state.State.notes)
+                      in
                       let* () = broadcast_status () in
                       (* Only advance the turn when no response window is
                          pending. An attack sets pending; the response clears
@@ -333,7 +337,7 @@ let rec game_loop () =
   | State.Draw -> broadcast_to_all "Game over! It's a draw!"
   | State.Waiting -> Lwt_io.printlf "Bug: game_loop called before game started."
   | State.InProgress ->
-      game_state := State.do_draw_phase !game_state;
+      game_state := State.begin_round !game_state |> State.do_draw_phase;
       let* () = broadcast_to_all "─── Draw Phase ───" in
       let* () = broadcast_status () in
       let* () = show_all_hands () in
@@ -479,6 +483,8 @@ let client_handler client_socket_address (client_in, client_out) =
           end)
 
 let run_server () =
+  (* without this every game would be dealt the same cards *)
+  Random.self_init ();
   Lwt_main.run
     begin
       let* () = Lwt_io.printlf "Server running on port 12345." in
