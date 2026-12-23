@@ -68,8 +68,8 @@ let census (t : Session.t) =
   let of_equip = function
     | Types.UnlimitedAttack -> "AS"
     | BlockHealReverse -> "AH"
-    | Unblockable -> "AC"
-    | Random50 -> "AD"
+    | Unblockable -> "AD"
+    | Random50 -> "AC"
   in
   let g = t.game in
   let codes = List.map Session.code_of_card in
@@ -343,6 +343,26 @@ let simulation =
         ignore (simulate seed)
       done)
 
+(* Bots must always find a legal move, and their games must end. *)
+let bot_games =
+  t "500 games between bots finish with only legal moves" (fun () ->
+      for seed = 1 to 500 do
+        Random.init seed;
+        let n = 2 + (seed mod 4) in
+        let start =
+          Session.start (List.init n (fun i -> (i + 1, Printf.sprintf "P%d" i)))
+        in
+        let rec go steps (g : Session.t) =
+          if steps > 20000 then assert_failure "the bots never finished";
+          match Session.waiting_on g with
+          | [] -> ()
+          | ids ->
+              let id = pick ids in
+              go (steps + 1) (act id (Bot.choose id g) g)
+        in
+        go 0 start
+      done)
+
 let () =
   run_test_tt_main
-    ("session" >::: [ "cards" >::: card_tests; "rounds" >::: round_tests; simulation ])
+    ("session" >::: [ "cards" >::: card_tests; "rounds" >::: round_tests; simulation; bot_games ])

@@ -6,7 +6,10 @@ const app = document.getElementById("app");
 const flashBox = document.getElementById("flash");
 const rulesDialog = document.getElementById("rules");
 
-let seat = load();          // { code, token } once we're in a room
+// On the practice page there is no server: LOCAL runs the game right here.
+const LOCAL = window.LOCAL || null;
+
+let seat = LOCAL ? null : load();          // { code, token } once we're in a room
 let view = null;            // latest view from the server
 let source = null;          // the live connection
 let online = true;
@@ -73,6 +76,7 @@ function flash(text) {
 // ---------- Talking to the server ----------
 
 async function post(path, body) {
+  if (LOCAL) return LOCAL.post(path, body);
   let res;
   try {
     res = await fetch(path, { method: "POST", body: JSON.stringify(body) });
@@ -102,6 +106,7 @@ async function send(cmd) {
 }
 
 function connect() {
+  if (LOCAL) return LOCAL.listen(update);
   if (source) source.close();
   source = new EventSource(`/api/events?code=${encodeURIComponent(seat.code)}&token=${encodeURIComponent(seat.token)}`);
   source.onopen = () => { if (!online) { online = true; render(); } };
@@ -134,7 +139,7 @@ async function enter(path) {
     const s = await post(path, { name, code: draft.code.trim() });
     notice = "";
     saveSeat(s);
-    history.replaceState(null, "", "#" + s.code);
+    if (!LOCAL) history.replaceState(null, "", "#" + s.code);
     connect();
   } catch (e) {
     notice = e.message;
@@ -152,7 +157,7 @@ async function leave() {
   }
   leave.sure = false;
   const s = seat;
-  history.replaceState(null, "", location.pathname);
+  if (!LOCAL) history.replaceState(null, "", location.pathname);
   draft.code = "";
   goHome();
   if (s) post("/api/do", { ...s, do: "leave" }).catch(() => {});
@@ -221,7 +226,7 @@ function showJudgment(j) {
 
 // ---------- Cards ----------
 
-const art = (code, cls) => h("img", { class: "art " + (cls || ""), src: `/art/${code}.svg`, alt: "", draggable: "false" });
+const art = (code, cls) => h("img", { class: "art " + (cls || ""), src: (window.ART && ART[code]) || `art/${code}.svg`, alt: "", draggable: "false" });
 const dots = (code) => h("span", { class: "dots", "aria-hidden": "true" },
   h("i", { class: isBasic(code) ? "green" : "yellow" }), h("i", { class: isPink(code) ? "pink" : "blue" }));
 
@@ -245,7 +250,7 @@ function cardFace(code, opts = {}) {
 
 function lives(p) {
   const row = h("span", { class: "lives", role: "img", "aria-label": `${p.lives} of ${p.max} lives` });
-  for (let i = 0; i < p.max; i++) row.append(h("img", { src: i < p.lives ? "/heart.png" : "/emptyheart.png", alt: "", width: 20, height: 20 }));
+  for (let i = 0; i < p.max; i++) row.append(h("img", { src: i < p.lives ? "heart.png" : "emptyheart.png", alt: "", width: 20, height: 20 }));
   return row;
 }
 
@@ -281,11 +286,12 @@ function render() {
   tickClock();
 }
 
-const loading = () => h("main", { class: "home" }, h("img", { class: "logo", src: "/occg.png", alt: "OCCG" }),
+const loading = () => h("main", { class: "home" }, h("img", { class: "logo", src: "occg.png", alt: "OCCG" }),
   h("p", {}, online ? "Taking your seat..." : "Can't reach the table. Trying again..."),
   button("Leave", "quiet", leave));
 
 function home() {
+  if (LOCAL) return practiceHome();
   const invited = codeFromLink() && draft.code === codeFromLink();
   const joinIt = (e) => { e.preventDefault(); enter("/api/join"); };
   const nameField = h("label", { class: "field" }, "Your name",
@@ -295,8 +301,8 @@ function home() {
     h("input", { type: "text", maxlength: 4, autocomplete: "off", autocapitalize: "characters", spellcheck: "false", value: draft.code, "data-key": "code",
       oninput: (e) => { draft.code = e.target.value; } }));
   return h("main", { class: "home" },
-    h("img", { class: "logo", src: "/occg.png", alt: "OCCG" }),
-    h("div", { class: "fan", "aria-hidden": "true" }, ["QH", "2D", "AC"].map((c) => cardFace(c))),
+    h("img", { class: "logo", src: "occg.png", alt: "OCCG" }),
+    h("div", { class: "fan", "aria-hidden": "true" }, ["QH", "2D", "AD"].map((c) => cardFace(c))),
     h("h1", {}, "Super Complicated Card Game"),
     h("p", { class: "tagline" }, "Every card does something different. Outlast everyone else. 2 to 5 players."),
     h("form", { class: "panel", onsubmit: joinIt },
@@ -310,6 +316,23 @@ function home() {
     invited && button("Create your own room instead", "quiet", () => {
       history.replaceState(null, "", location.pathname); draft.code = ""; render();
     }),
+    button("How to play", "quiet", openRules));
+}
+
+function practiceHome() {
+  const bots = Number(draft.bots || 2);
+  return h("main", { class: "home" },
+    h("img", { class: "logo", src: "occg.png", alt: "OCCG" }),
+    h("div", { class: "fan", "aria-hidden": "true" }, ["QH", "2D", "AD"].map((c) => cardFace(c))),
+    h("h1", {}, "Super Complicated Card Game"),
+    h("p", { class: "tagline" }, "Practice table. Every card does something different. Outlast the bots."),
+    h("form", { class: "panel", onsubmit: (e) => { e.preventDefault(); if (!draft.name.trim()) draft.name = "You"; enter("/api/create"); } },
+      h("label", { class: "field" }, "Your name",
+        h("input", { type: "text", id: "name", maxlength: 16, autocomplete: "nickname", value: draft.name, "data-key": "name", oninput: (e) => { draft.name = e.target.value; } })),
+      h("fieldset", { class: "pick" }, h("legend", {}, "Opponents"),
+        [1, 2, 3, 4].map((n) => button(String(n), n === bots ? "main" : "", () => { draft.bots = n; LOCAL.bots = n; render(); }, { "aria-pressed": String(n === bots) }))),
+      h("button", { class: "btn main", type: "submit" }, "Deal me in"),
+      notice && h("p", { class: "notice", role: "alert" }, notice)),
     button("How to play", "quiet", openRules));
 }
 
@@ -330,7 +353,7 @@ function lobby() {
   }
   const enough = view.members.length >= 2;
   return h("main", { class: "home" },
-    h("img", { class: "logo small", src: "/occg.png", alt: "OCCG" }),
+    h("img", { class: "logo small", src: "occg.png", alt: "OCCG" }),
     h("div", { class: "panel" },
       h("p", { class: "label" }, "Room code"),
       h("p", { class: "bigcode" }, view.code),
@@ -361,7 +384,7 @@ function table() {
 
   return h("main", { class: "table" + (hurt.get(view.you) === "hurt" ? " struck" : "") },
     h("header", { class: "bar" },
-      h("img", { src: "/occg.png", alt: "OCCG", class: "mark" }),
+      h("img", { src: "occg.png", alt: "OCCG", class: "mark" }),
       h("span", { class: "round" }, `Round ${g.round}`),
       h("span", { class: "clock", id: "clock" }),
       h("span", { class: "spacer" }),
@@ -445,6 +468,9 @@ function play(pick, target) {
 // What you can do right now, with the picked card or without.
 function actionPanel(g, mine, pick) {
   const box = (cls, ...kids) => h("div", { class: "actions " + cls }, kids);
+  if (mine.lives <= 0 && LOCAL && g.phase !== "finished") {
+    return box("", h("p", {}, "You're out. Watch the bots finish, or start over."), h("div", { class: "row" }, button("Deal again", "main", () => send({ do: "again" }))));
+  }
   if (mine.lives <= 0) return box("", h("p", {}, "You're out. You can keep watching."));
   if (g.phase === "finished") return null;
 
@@ -483,7 +509,7 @@ function actionPanel(g, mine, pick) {
   const pass = (label) => h("div", { class: "row" }, button(label, "main", () => send({ do: "pass" })));
   const answers = g.hand.filter((c) => c.solo).length;
   if (p.kind === "attack") {
-    const luck = mine.equips.includes("AD") ? "Flip for 50/50" : `Take ${p.damage} damage`;
+    const luck = mine.equips.includes("AC") ? "Flip for 50/50" : `Take ${p.damage} damage`;
     return box("danger", h("p", {}, h("b", {}, p.source === view.you ? "Your Chaos hits you too. " : "You're under attack! "),
       answers ? "Answer with a highlighted card, or take the hit." : "You have nothing that can stop this."), pass(luck));
   }

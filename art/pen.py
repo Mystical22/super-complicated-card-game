@@ -28,8 +28,9 @@ def smooth(*pts, close=True):
     if close:
         g = lambda i: pts[i % n]
     else:  # carry the curve on past each end so short strokes stay round
-        first = (2.4*pts[0][0]-1.4*pts[1][0] - .4*(pts[min(2, n-1)][0]-pts[1][0])*2, 2.4*pts[0][1]-1.4*pts[1][1] - .4*(pts[min(2, n-1)][1]-pts[1][1])*2)
-        last = (2.4*pts[-1][0]-1.4*pts[-2][0] - .4*(pts[max(-3, -n)][0]-pts[-2][0])*2, 2.4*pts[-1][1]-1.4*pts[-2][1] - .4*(pts[max(-3, -n)][1]-pts[-2][1])*2)
+        def beyond(a, b, c):
+            return (3*a[0]-3*b[0]+c[0], 3*a[1]-3*b[1]+c[1]) if n > 2 else (2*a[0]-b[0], 2*a[1]-b[1])
+        first, last = beyond(pts[0], pts[1], pts[min(2, n-1)]), beyond(pts[-1], pts[-2], pts[max(-3, -n)])
         g = lambda i: first if i < 0 else last if i >= n else pts[i]
     out = f"M{pts[0][0]} {pts[0][1]}"
     for i in range(n if close else n - 1):
@@ -107,8 +108,8 @@ class Art:
         a = self.stack[-1]
         x, y = a[0]*x + a[2]*y + a[4], a[1]*x + a[3]*y + a[5]
         s = self.seed
-        dx = 2.0*math.sin(x*.029 + y*.021 + s) + .8*math.sin(y*.09 + s*2)
-        dy = 2.0*math.sin(y*.027 - x*.023 + s*1.3) + .8*math.sin(x*.085 + s*3)
+        dx = 1.6*math.sin(x*.024 + y*.017 + s) + .3*math.sin(y*.07 + s*2)
+        dy = 1.6*math.sin(y*.022 - x*.019 + s*1.3) + .3*math.sin(x*.065 + s*3)
         return x + dx, y + dy
 
     def _path(self, d):

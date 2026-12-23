@@ -57,9 +57,9 @@ let card_of_equip (eq : Types.equipment_type) : Types.card =
       { Types.rank = Types.Ace; suit = Types.Spades; color = Types.Black }
   | Types.BlockHealReverse ->
       { Types.rank = Types.Ace; suit = Types.Hearts; color = Types.Red }
-  | Types.Unblockable ->
-      { Types.rank = Types.Ace; suit = Types.Clubs; color = Types.Black }
   | Types.Random50 ->
+      { Types.rank = Types.Ace; suit = Types.Clubs; color = Types.Black }
+  | Types.Unblockable ->
       { Types.rank = Types.Ace; suit = Types.Diamonds; color = Types.Red }
 
 let equip_name : Types.equipment_type -> string = function

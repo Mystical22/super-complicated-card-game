@@ -15,6 +15,7 @@ Team Members:
 - `lib/`: the game engine. `game/rules.ml` resolves cards, `game/state.ml` holds the game, and `game/session.ml` runs turns and rounds.
 - `web/`: the web version. `web_server.ml` handles HTTP, `room.ml` handles rooms and players, and `static/` is the browser client.
 - `bin/`: the original raylib desktop client and its server.
+- `practice/`: the same game compiled to JavaScript, for playing against bots with no server. Run `sh practice/build.sh`.
 - `art/`: draws the card art into `web/static/art/`.
 - `test/`: unit tests, plus 3,000 simulated random games.
 

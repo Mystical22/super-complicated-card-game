@@ -24,8 +24,8 @@ const CARDS = (() => {
     "10D": c("Sacrifice", "Lose 3 lives. +1 max life.", "Lose 3 lives, and your maximum lives go up by 1."),
     AS: c("Unlimited Attack", "Equip: attack without limit.", "Equip. The limit of one attack per round no longer applies to you."),
     AH: c("Block/Heal Reverse", "Equip: Blocks heal, Heals block.", "Equip. You can use Blocks as Heals and Heals as Blocks."),
-    AC: c("Unblockable", "Equip: attacks can't be blocked.", "Equip. Nobody can block your attacks."),
-    AD: c("50/50", "Equip: a pink flip stops a hit.", "Equip. When you take an attack, flip a card. If it's pink, the attack is stopped."),
+    AD: c("Unblockable", "Equip: attacks can't be blocked.", "Equip. Nobody can block your attacks."),
+    AC: c("50/50", "Equip: a pink flip stops a hit.", "Equip. When you take an attack, flip a card. If it's pink, the attack is stopped."),
     BJ: c("Devil", "Everyone loses 1 life.", "Every player loses 1 life, including you. It can't be cancelled."),
     RJ: c("Angel", "Everyone gains 1 life.", "Every player gains 1 life. It can't be cancelled."),
   };

@@ -68,10 +68,10 @@ Equips are permanent until removed. You may only have each equip once.
 
 | Card | Equip | Effect |
 |------|-------|--------|
-| A♦ | **50/50** | When you are attacked and choose to pass, judgment is triggered. Black = you take the damage. Red = the attack is blocked automatically. |
+| A♣ | **50/50** | When you are attacked and choose to pass, judgment is triggered. Black = you take the damage. Red = the attack is blocked automatically. |
 | A♠ | **Unlimited Attack** | The 1-attack-per-round limit does not apply to you. |
 | A♥ | **Block/Heal Reverse** | You may use Block cards as Heals (and Heal cards as Blocks) at any time. |
-| A♣ | **Unblockable Attacks** | Players cannot immediately respond to block your attacks. They must take the damage or rely on 50/50. |
+| A♦ | **Unblockable Attacks** | Players cannot immediately respond to block your attacks. They must take the damage or rely on 50/50. |
 
 To equip: play the Ace card. Other players may Say No to prevent you from equipping it.
 

@@ -1,0 +1,9 @@
+; The game compiled to JavaScript, for playing against bots with no server.
+; Build: dune build --profile release ./practice/engine.bc.js
+
+(executable
+ (name engine)
+ (modes js)
+ (libraries cs_3110_project occg_view js_of_ocaml)
+ (preprocess
+  (pps js_of_ocaml-ppx)))

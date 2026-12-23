@@ -14,6 +14,8 @@
 - Replaced Reflector (9♦) with Obtain Attacker, from the original deck: lose 1 life, take the attacking card
 - Redrew all 54 cards from Isabella's sketches in one style (`art/`) and redesigned the card layout
 - Card art uses one small palette, with five panel colours by what a card does (hurt, life, take, trick, equip)
+- Swapped two Aces to match the original drawings and rules: A♣ is 50/50, A♦ is Unblockable
+- Added bots (`Bot`) and a practice page that runs the engine in the browser (`practice/`)
 - Added the web version (`web/`), a Dockerfile and a Render blueprint
 
 ## 2026-05-02 (Olric)

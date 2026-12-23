@@ -34,8 +34,8 @@ let equipment_type_of_card (c : card) : equipment_type option =
       match c.suit with
       | Spades -> Some UnlimitedAttack
       | Hearts -> Some BlockHealReverse
-      | Clubs -> Some Unblockable
-      | Diamonds -> Some Random50)
+      | Clubs -> Some Random50
+      | Diamonds -> Some Unblockable)
   | _ -> None
 
 (* Card type classification by suit and rank. Suits: ♠ = attack, ♥ =

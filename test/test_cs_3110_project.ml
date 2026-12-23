@@ -596,11 +596,11 @@ let tests =
          ( "Ace♥ is BlockHealReverse" >:: fun _ ->
            assert_equal (Some Types.BlockHealReverse)
              (Rules.equipment_type_of_card ace_h) );
-         ( "Ace♣ is Unblockable" >:: fun _ ->
-           assert_equal (Some Types.Unblockable)
-             (Rules.equipment_type_of_card ace_c) );
-         ( "Ace♦ is Random50" >:: fun _ ->
+         ( "Ace♣ is Random50" >:: fun _ ->
            assert_equal (Some Types.Random50)
+             (Rules.equipment_type_of_card ace_c) );
+         ( "Ace♦ is Unblockable" >:: fun _ ->
+           assert_equal (Some Types.Unblockable)
              (Rules.equipment_type_of_card ace_d) );
          ( "non-Ace returns None from equipment_type_of_card" >:: fun _ ->
            assert_equal None (Rules.equipment_type_of_card atk) );

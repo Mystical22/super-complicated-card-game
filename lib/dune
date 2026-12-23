@@ -2,6 +2,5 @@
 
 (library
  (name cs_3110_project)
- (libraries lwt lwt.unix threads.posix)
  (instrumentation
   (backend bisect_ppx)))

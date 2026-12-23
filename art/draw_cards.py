@@ -204,44 +204,63 @@ def _(a):
 
 @card("6H", LIFE)
 def _(a):
-    for x, y, rx, ry, r in ((62, 190, 26, 18, -50), (238, 190, 26, 18, 50), (84, 150, 34, 27, -48), (216, 150, 34, 27, 48), (112, 124, 40, 38, -24), (188, 124, 40, 38, 24)):
-        a.shape(oval(x, y, rx, ry, r), TAN)
-    a.shape(oval(150, 122, 45, 50), "#e6c395"), a.face(150, 116, 17)
-    a.line(smooth((128, 86), (138, 80), (150, 78), close=False), 4.5, CREAM)
-    a.plus(236, 60, -1), a.heart(150, 220, 13), a.heart(178, 238, 8), a.dot(112, 48, 4), a.spark(262, 128, 10)
+    roll = ("M54 214 C28 202 32 166 52 150 C50 122 76 98 104 94 C110 58 190 58 196 94 C224 98 250 122 248 150 "
+            "C268 166 272 202 246 214 C228 214 222 196 214 182 C206 168 196 162 184 158 C172 163 128 163 116 158 "
+            "C104 162 94 168 86 182 C78 196 72 214 54 214 Z")
+    a.shape(roll, TAN)
+    with a.inside(roll):  # baked stripes
+        for s in (-1, 1):
+            a.line(f"M{150+s*62} 88 C{150+s*76} 112 {150+s*66} 140 {150+s*52} 168", 11, ORANGE)
+            a.line(f"M{150+s*110} 138 C{150+s*100} 152 {150+s*84} 164 {150+s*72} 192", 11, ORANGE)
+            a.line(f"M{150+s*124} 178 C{150+s*112} 184 {150+s*98} 194 {150+s*88} 212", 7, ORANGE)
+    for s in (-1, 1):
+        a.line(f"M{150+s*46} 94 C{150+s*58} 116 {150+s*50} 140 {150+s*34} 158")
+        a.line(f"M{150+s*98} 150 C{150+s*86} 156 {150+s*72} 166 {150+s*64} 182")
+    a.line("M122 88 C130 80 142 76 154 76", 5, CREAM)
+    a.face(150, 114, 17)
+    a.plus(238, 56, -1), a.heart(150, 206, 13), a.heart(178, 226, 8), a.dot(98, 46, 4), a.spark(268, 118, 10), a.spark(40, 118, 9)
 
 
 @card("7H", LIFE)
 def _(a):
-    a.line(smooth((214, 178), (262, 190), (254, 126), (236, 118), close=False), 25)
-    a.line(smooth((214, 178), (262, 190), (254, 126), (236, 118), close=False), 15, CREAM)
-    a.line(smooth((257, 150), (254, 126), (236, 118), close=False), 15, ORANGE)
-    for x in (82, 114, 178, 208): a.shape(box(x-11, 196, 22, 32, 9), CREAM)
-    for s in (-1, 1): a.shape(poly((90+s*36, 112), (90+s*38, 70), (90+s*10, 98)), ORANGE if s < 0 else CREAM)
-    body = box(48, 96, 180, 112, 36)
+    tail = "M222 176 C258 186 282 160 272 130 C266 112 246 108 238 120"
+    a.line(tail, 27), a.line(tail, 17, CREAM), a.line("M273 138 C270 112 246 108 238 120", 17, ORANGE)
+    for x in (112, 142, 192, 220): a.shape(box(x-13, 194, 26, 34, 12), CREAM)
+    body = "M84 128 C104 104 140 100 172 100 C218 100 242 126 242 160 C242 196 216 212 168 212 C120 212 84 206 80 176 Z"
     a.shape(body, CREAM)
-    with a.inside(body): a.fill(oval(196, 104, 40, 28), ORANGE), a.fill(oval(150, 200, 26, 16), BROWN), a.fill(oval(56, 104, 26, 24), ORANGE)
-    a.line(body, 5), a.face(90, 142, 19)
-    a.dashes((40, 144, 54, 146), (40, 158, 54, 156), (126, 146, 140, 144), (126, 156, 140, 158), w=3)
-    a.plus(170, 52, -1), a.heart(238, 52, 12), a.heart(262, 76, 8), a.spark(30, 214, 10)
+    with a.inside(body): a.fill(oval(190, 102, 34, 27), ORANGE), a.fill(oval(238, 186, 30, 24), BROWN)
+    a.line(body, 5)
+    for s in (-1, 1):
+        a.shape(f"M{92+s*42} 110 C{92+s*44} 88 {92+s*42} 72 {92+s*38} 62 C{92+s*26} 64 {92+s*12} 74 {92+s*4} 88 Z", ORANGE if s > 0 else CREAM)
+        a.fill(f"M{92+s*34} 96 C{92+s*36} 86 {92+s*36} 80 {92+s*34} 74 C{92+s*28} 76 {92+s*22} 80 {92+s*18} 86 Z", PINK)
+    head = oval(92, 128, 52, 44)
+    a.shape(head, CREAM)
+    with a.inside(head): a.fill(oval(130, 92, 34, 28), ORANGE)
+    a.line(head, 5), a.face(92, 128, 21, "w", 5.2)
+    a.dashes((36, 124, 52, 128), (36, 142, 52, 140), (132, 128, 148, 124), (132, 140, 148, 142), w=3)
+    a.plus(196, 56, -1), a.heart(250, 56, 12), a.heart(272, 82, 8), a.spark(36, 214, 11), a.dot(30, 90, 4)
 
 
 @card("8H", LIFE)
 def _(a):
-    with a.at(150, 142, 24):
-        pear = lambda k: smooth((0, -104*k), (36*k, -76*k), (50*k, -26*k), (76*k, 28*k), (56*k, 82*k), (0, 102*k), (-56*k, 82*k), (-76*k, 28*k), (-50*k, -26*k), (-36*k, -76*k))
-        a.shape(pear(1), FOREST), a.shape(pear(.84), "#d9d9a0", 3.6, False)
-        a.shape(oval(0, 32, 37), BROWN), a.line(smooth((-22, 22), (-14, 10), (-2, 6), close=False), 4.5, TAN)
-    a.face(168, 78, 14, "smile")
-    a.plus(60, 122, 1), a.heart(256, 196, 13), a.heart(238, 226, 8), a.spark(258, 52, 11), a.dot(52, 218)
+    def pear(k, y=0):
+        f = lambda *v: " ".join(f"{n*k + (y if i % 2 else 0)}" for i, n in enumerate(v))
+        return (f"M{f(0, -106)} C{f(30, -106, 42, -82, 47, -52)} C{f(53, -18, 82, 2, 82, 42)} C{f(82, 82, 46, 106, 0, 106)} "
+                f"C{f(-46, 106, -82, 82, -82, 42)} C{f(-82, 2, -53, -18, -47, -52)} C{f(-42, -82, -30, -106, 0, -106)} Z")
+    with a.at(152, 142, 14):
+        a.shape(pear(1), FOREST)
+        a.shape(pear(.82, 2), "#d9d9a0", 4, False)
+        a.shape(oval(0, 50, 34), BROWN), a.line("M-20 42 C-17 32 -10 27 -1 26", 5, TAN)
+        a.face(0, -28, 15, "smile")
+    a.plus(54, 112, 1), a.heart(258, 200, 13), a.heart(240, 230, 8), a.spark(256, 58, 11), a.dot(46, 222)
 
 
 @card("9H", LIFE)
 def _(a):
     a.shape(bumps(146, 176, 88, 44, 13, .08), WHITE)
     a.face(146, 178, 20), a.dashes((80, 170, 88, 174), (204, 190, 210, 184), (92, 202, 98, 198), w=3.4)
-    a.shape("M226 118 C250 106 268 84 276 92 C282 102 268 116 262 120 C276 124 284 138 274 142 C260 146 240 138 226 134 Z", RED)
-    top = "M54 148 C48 94 110 68 166 72 C214 76 240 104 238 142 C200 156 172 134 142 146 C112 158 82 160 54 148 Z"
+    a.shape("M222 108 C240 108 252 84 270 80 C282 80 278 104 262 116 C280 118 290 134 278 140 C262 146 240 140 222 136 Z", RED)
+    top = "M52 146 C48 96 98 70 148 70 C202 70 240 98 240 140 C240 150 230 152 218 148 C176 136 116 140 74 154 C62 158 53 156 52 146 Z"
     a.shape(top, ORANGE)
     with a.inside(top):
         for x in (88, 126, 164, 202): a.line(smooth((x+14, 62), (x-4, 104), (x+8, 160), close=False), 9, CREAM)
@@ -446,7 +465,7 @@ def _(a):
     a.spark(262, 206), a.star(48, 98, 11), a.dot(250, 38), a.dot(56, 232)
 
 
-@card("AC", EQUIP)
+@card("AD", EQUIP)
 def _(a):
     a.shape(spikes(150, 142, 158, 118, 11, .1), YELLOW, 5, False), a.fill(spikes(150, 142, 122, 98, 11, .1), CREAM)
     for s in (-1, 1):
@@ -463,7 +482,7 @@ def _(a):
     a.write(150, 179, "COME AT", WHITE), a.write(150, 199, "ME BRO", WHITE)
 
 
-@card("AD", EQUIP)
+@card("AC", EQUIP)
 def _(a):
     with a.at(150, 140, -14):
         a.shape("M-88 0 C-88 -94 88 -94 88 0 L88 22 C88 116 -88 116 -88 22 Z", "#b98a35")

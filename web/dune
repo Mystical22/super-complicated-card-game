@@ -1,5 +1,5 @@
 (executable
  (public_name occg-web)
  (name web_server)
- (libraries cs_3110_project lwt lwt.unix cohttp cohttp-lwt cohttp-lwt-unix
+ (libraries cs_3110_project occg_view lwt lwt.unix cohttp cohttp-lwt cohttp-lwt-unix
    yojson))
