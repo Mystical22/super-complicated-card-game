@@ -436,16 +436,21 @@ function table() {
       button("Rules", "quiet", openRules),
       button("Leave", "quiet", leave),
       deadline !== null && g.phase !== "finished" && h("div", { class: "timer" + (g.myMove ? " yours" : ""), id: "timer", role: "progressbar", "aria-label": "Time left", "aria-valuemin": 0, "aria-valuemax": timeLimit }, h("i"))),
-    h("section", { class: "opponents", "aria-label": "Opponents" }, others.map((p) => opponent(g, p, targets, pick))),
-    h("section", { class: "middle", "data-drop": "play" }, centre(g)),
+    h("section", { class: "arena seats-" + others.length, "aria-label": "Table", "data-drop": "play" },
+      h("div", { class: "ring" },
+        h("div", { class: "tabletop" }),
+        centre(g),
+        // In turn order, clockwise from your left.
+        others.map((p, i) => h("div", { class: "seat seat-" + (i + 1) }, opponent(g, p, targets, pick)))),
+      h("p", { class: "headline" + (!g.pending && g.turn === view.you ? " plain" : "") }, headline(g))),
     h("section", { class: "mine", "aria-label": "You" },
       actionPanel(g, mine, pick),
       h("div", { class: "me " + (hurt.get(view.you) || "") + (g.turn === view.you ? " turn" : "") },
-        h("strong", {}, mine.name), lives(mine), badges(mine),
+        avatar(mine), h("strong", {}, mine.name), lives(mine), badges(mine),
         h("label", { class: "check auto", title: "Passes for you when you hold no card that could answer" },
           h("input", { type: "checkbox", checked: autoPass, "data-key": "auto", onchange: (e) => {
             autoPass = e.target.checked; store("set", "autoPass", autoPass ? "on" : "off"); planAutoPass();
-          } }), "Skip windows I can't answer")),
+          } }), h("span", { class: "wide" }, "Skip windows I can't answer"), h("span", { class: "narrow" }, "Auto-skip"))),
       handRow(g, mine)),
     h("aside", { class: "log" + (showLog ? " open" : ""), "aria-label": "Game log" },
       h("h2", {}, "Game log"),
@@ -454,26 +459,54 @@ function table() {
     !online && offline());
 }
 
+// Everyone gets a face from the cards: drawing, centre of the face, and zoom.
+const FACES = {
+  "6H": [0.5, 0.42, 1.9], "2D": [0.37, 0.36, 2.1], QH: [0.5, 0.34, 1.75], "7H": [0.31, 0.44, 2.1], JD: [0.5, 0.35, 1.8],
+  "8H": [0.53, 0.42, 1.4], KS: [0.5, 0.7, 2.3], AD: [0.5, 0.36, 1.7], "10D": [0.5, 0.48, 1.6], QC: [0.5, 0.42, 1.55], "7D": [0.5, 0.42, 1.6], "10H": [0.5, 0.52, 1.75],
+};
+const BY_NAME = { Croissant: "6H", "Sir Neigh": "2D", Bandit: "QH", Mochi: "7H", Biscuit: "JD", Beans: "8H", Henry: "KS" };
+const FOR_PEOPLE = ["AD", "10D", "QC", "7D", "10H", "QH", "7H", "JD", "2D", "6H"];
+function faceOf(p) {
+  if (LOCAL && BY_NAME[p.name] && p.id !== view.you) return BY_NAME[p.name];
+  return FOR_PEOPLE[(p.id - 1) % FOR_PEOPLE.length];
+}
+function avatar(p, extra) {
+  const code = faceOf(p);
+  const [x, y, zoom] = FACES[code];
+  const face = art(code);
+  face.style.width = zoom * 100 + "%";
+  face.style.left = 50 - x * zoom * 100 + "%";
+  face.style.top = 50 - y * zoom * 90 + "%";
+  return h("span", { class: "avatar", "data-player": p.id === view.you ? null : p.id }, extra, h("span", { class: "face" }, face));
+}
+
+// The backs of a player's cards, fanned out behind them.
+function heldCards(n) {
+  const shown = Math.min(n, 9);
+  return h("span", { class: "held", "aria-hidden": "true" },
+    Array.from({ length: shown }, (_, i) => h("i", { vars: { "--turn": (i - (shown - 1) / 2) * Math.min(15, 90 / shown) + "deg" } })));
+}
+
+const unfolded = new Map(); // revealed hands you've opened or closed yourself
 function opponent(g, p, targets, pick) {
   const can = targets.includes(p.id);
   const dead = p.lives <= 0;
   const acting = g.waiting.includes(p.id);
   const cls = ["opponent", hurt.get(p.id), dead && "dead", g.turn === p.id && "turn", acting && "acting", can && "target"].filter(Boolean).join(" ");
+  const status = dead ? "out" : !p.connected ? "away" : g.phase === "round_end" && p.ready ? "ready" : acting ? (g.turn === p.id && !g.pending ? "their turn" : "deciding") : "";
   const body = [
-    h("span", { class: "who" }, h("strong", {}, p.name),
-      dead ? h("small", {}, "out") : !p.connected ? h("small", {}, "away") : g.phase === "round_end" && p.ready ? h("small", {}, "ready") : acting ? h("small", {}, g.turn === p.id && !g.pending ? "their turn" : "deciding") : null),
-    dead ? null : lives(p),
-    dead ? null : h("span", { class: "count" }, h("span", { class: "minis", "aria-hidden": "true" }, Array.from({ length: Math.min(p.cards, 10) }, () => h("i"))), `${p.cards} card${p.cards === 1 ? "" : "s"}`),
+    avatar(p, dead ? null : heldCards(p.cards)),
+    !dead && h("span", { class: "tally", title: `${p.cards} card${p.cards === 1 ? "" : "s"} in hand`, "aria-label": `${p.cards} cards` }, String(p.cards)),
+    h("span", { class: "plate" }, h("strong", {}, p.name), dead ? null : lives(p), h("small", {}, can ? "tap to choose" : status)),
     badges(p),
-    can && h("span", { class: "aim" }, "Choose"),
   ];
   const box = can
-    ? h("button", { type: "button", class: cls, "data-player": p.id, "data-drop": "p" + p.id, "data-key": "opp" + p.id, "aria-label": `Play ${CARDS(pick.card).name} on ${p.name}`, onclick: () => play(pick, p.id) }, body)
-    : h("div", { class: cls, "data-player": p.id, "data-drop": "p" + p.id }, body);
+    ? h("button", { type: "button", class: cls, "data-drop": "p" + p.id, "data-key": "opp" + p.id, "aria-label": `Play ${CARDS(pick.card).name} on ${p.name}`, onclick: () => play(pick, p.id) }, body)
+    : h("div", { class: cls, "data-drop": "p" + p.id }, body);
   if (!p.revealed) return box;
-  return h("div", { class: "opp-wrap" }, box,
-    h("details", { class: "revealed", open: true }, h("summary", {}, `${p.name}'s hand when revealed`),
-      p.revealed.length ? h("ul", {}, p.revealed.map((c) => h("li", {}, art(c), `${rankOf(c)}${suitOf(c)} ${CARDS(c).name}`))) : "No cards"));
+  return [box, h("details", { class: "revealed", open: unfolded.has(p.id) ? unfolded.get(p.id) : innerWidth > 700 },
+    h("summary", { onclick: (e) => unfolded.set(p.id, !e.currentTarget.parentElement.open) }, `${p.name}'s hand`),
+    p.revealed.length ? h("ul", {}, p.revealed.map((c) => h("li", {}, art(c), `${rankOf(c)}${suitOf(c)} ${CARDS(c).name}`))) : "No cards")];
 }
 
 function centre(g) {
@@ -486,9 +519,8 @@ function centre(g) {
         g.discard.length > 1 ? cardFace(g.discard[1]) : h("div", { class: "card none" }),
         g.discard.length ? cardFace(g.discard[0], { cls: "centre-card", key: "centre" }) : h("div", { class: "centre-card slot" })),
       h("span", {}, `${g.discardCount} discarded`)));
-  if (!p || p.kind === "attack") return [piles, h("p", { class: "headline" }, headline(g))];
-  return [h("div", { class: "piles" }, h("div", { class: "pile" }, cardFace(p.card, { cls: "spot centre-card", key: "centre" }), h("span", {}, `${Name(p.source)} played this`))),
-    h("p", { class: "headline" }, headline(g))];
+  if (!p || p.kind === "attack") return piles;
+  return h("div", { class: "piles" }, h("div", { class: "pile" }, cardFace(p.card, { cls: "spot centre-card", key: "centre" }), h("span", {}, `${Name(p.source)} played this`)));
 }
 
 // One sentence on what is happening right now.
