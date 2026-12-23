@@ -384,7 +384,6 @@ function practiceHome() {
     h("img", { class: "logo", src: "sccg.png", alt: "SCCG" }),
     h("div", { class: "fan", "aria-hidden": "true" }, ["QH", "2D", "AD"].map((c) => cardFace(c))),
     h("h1", {}, "Super Complicated Card Game"),
-    h("p", { class: "tagline" }, "Practice table. Every card does something different. Outlast the bots."),
     h("form", { class: "panel", onsubmit: (e) => { e.preventDefault(); if (!draft.name.trim()) draft.name = "Player"; enter("/api/create"); } },
       h("label", { class: "field" }, "Your name",
         h("input", { type: "text", id: "name", maxlength: 16, autocomplete: "nickname", value: draft.name, "data-key": "name", oninput: (e) => { draft.name = e.target.value; } })),

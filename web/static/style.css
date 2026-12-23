@@ -29,7 +29,7 @@
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { background: radial-gradient(ellipse at 40% 35%, var(--cream), var(--cream-deep) 85%); background-attachment: fixed; }
+body { background: var(--cream); }
 h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 #app { height: 100%; }
