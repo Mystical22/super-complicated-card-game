@@ -7,6 +7,7 @@ Be the last player standing. When you run out of lives, you are eliminated.
 
 ## Setup
 - One draw pile, one discard pile.
+- Use **one 54-card deck for every three players**: one deck for 2–3 players, two decks for 4–6.
 - Each player starts with **7 lives**, **7 cards**, and a **max life cap of 7**.
 - The maximum number of cards you can hold equals your current life count.
 - If the draw pile runs out, reshuffle the discard pile to form a new draw pile.
@@ -19,16 +20,12 @@ Be the last player standing. When you run out of lives, you are eliminated.
 Every player draws up to **2 cards**, but cannot exceed their current life count.
 > Example: if you have 5 lives, you can hold at most 5 cards. If you have 4, you draw up to 2 (up to your cap of 5 is fine).
 
-### Phase 2 — Judgment
-Some cards require a **judgment** before their effect applies. Judgment works like this:
-1. Flip the top card of the draw pile.
-2. **Black card** (clubs/spades) = judgment **passes** → effect triggers.
-3. **Red card** (hearts/diamonds) = judgment **fails** → no effect.
-4. The flipped card goes to the discard pile.
+### Phase 2 — Coin flips
+**Silencer**, **Double Agent** and the **50/50 equip** flip a coin before their effect applies. **Heads** means it works. **Tails** means nothing happens. No card is drawn for this.
 
-On the drawn cards this is the second dot: **blue** for black cards (passes) and **pink** for red cards (fails). The first dot is **green** for basic cards and **yellow** for specials.
+**Summon Lightning** turns over the top card of the draw pile instead. It only strikes if that card is an **Attack** (2–10 ♠). The card then goes to the discard pile.
 
-Cards that require judgment: **Silencer**, **Double Agent**, **Summon Lightning**, and the **50/50 equip** (see Equips section).
+On the drawn cards the first dot is **green** for basic cards and **yellow** for specials. The second is **blue** for ♠/♣ and **pink** for ♥/♦.
 
 ### Phase 3 — Action
 Players take turns in order (who goes first rotates each round). Each turn, a player may take **one action**:
@@ -68,7 +65,7 @@ Equips are permanent until removed. You may only have each equip once.
 
 | Card | Equip | Effect |
 |------|-------|--------|
-| A♣ | **50/50** | When you are attacked and choose to pass, judgment is triggered. Black = you take the damage. Red = the attack is blocked automatically. |
+| A♣ | **50/50** | When you are attacked and choose to pass, flip a coin. Heads = the attack is blocked automatically. Tails = you take the damage. |
 | A♠ | **Unlimited Attack** | The 1-attack-per-round limit does not apply to you. |
 | A♥ | **Block/Heal Reverse** | You may use Block cards as Heals (and Heal cards as Blocks) at any time. |
 | A♦ | **Unblockable Attacks** | Players cannot immediately respond to block your attacks. They must take the damage or rely on 50/50. |
@@ -102,9 +99,9 @@ All special cards have the **Say No window** open when they are played (see Say 
 | 3♦ | **Reversify** | Played as a **response** to a non-attack card. The card's effect is **cancelled**, the Reversify player takes the source card into their hand. |
 | 4♦ | **Diplomacy** | Open a response window. Any player may respond by playing any card to **join** the diplomacy. All participants (you + joiners) each gain 1 life and **exchange cards cyclically** (each participant's card goes to the next one to join; you receive the last joiner's card). Players may Say No to opt out. |
 | 5♦ | **Draw 2** | Draw 2 cards immediately. You may discard down to your life count at end of round as normal. |
-| 6♦ | **Silencer** | Target another player. Opens a Say No window first. If not cancelled: judgment is triggered. **Black = target cannot play any cards for the rest of this round.** Red = no effect. |
-| 7♦ | **Double Agent** | Target another player. Opens a Say No window. If not cancelled: judgment is triggered. **Black = the target must reveal their entire hand to you.** Red = no effect. |
-| 8♦ | **Summon Lightning** | Target another player. **No Say No window — cannot be cancelled.** Judgment is triggered immediately. **Black = target loses 3 lives.** Red = the lightning card is passed to the next alive player (hot potato). That player now holds it and must trigger judgment again when they play it. |
+| 6♦ | **Silencer** | Target another player. Opens a Say No window first. If not cancelled: flip a coin. **Heads = target cannot play any cards for the rest of this round.** Tails = no effect. |
+| 7♦ | **Double Agent** | Target another player. Opens a Say No window. If not cancelled: flip a coin. **Heads = the target must reveal their entire hand to you.** Tails = no effect. |
+| 8♦ | **Summon Lightning** | Target another player. **No Say No window — cannot be cancelled.** Turn over the top card of the draw pile. **An Attack card = target loses 3 lives.** Anything else = the lightning card is passed to the next alive player (hot potato). That player now holds it and turns over a new card when they play it. |
 | 9♦ | **Obtain Attacker** | Played as a **response** to an attack against you, including Chaos, Arrow Storm and a double attack. You **lose 1 life** and **take the attacking card** into your hand. It isn't a block, so it works against Unblockable. Only one player can take each card. |
 | 10♦ | **Sacrifice** | Lose 3 lives. Your **maximum life cap increases by 1**. Other players may Say No. |
 
@@ -147,7 +144,7 @@ Once all other players have responded (or passed), the effect resolves — unles
 2. If Player A has **Unblockable** equipped, Player B cannot block.
 3. Player B may respond:
    - **Play a Block card** → attack is cancelled.
-   - **Pass** → take the damage (−1 life). If Player B has **50/50**, judgment fires: red = blocked, black = damage lands.
+   - **Pass** → take the damage (−1 life). If Player B has **50/50**, flip a coin: heads = blocked, tails = damage lands.
 4. If Player B has a **life-lock partner** (Life Lock), and they take damage, their partner takes the same damage simultaneously.
 
 ---
@@ -164,9 +161,9 @@ Once all other players have responded (or passed), the effect resolves — unles
 
 ## Summon Lightning (Hot Potato) Details
 - Play 8♦, target a player. No Say No.
-- Flip judgment card:
-  - **Black**: target loses 3 lives. Lightning card goes to discard. Done.
-  - **Red**: the 8♦ card is placed in the **next alive player's hand** (counting from the target). On their turn, they must eventually play it, triggering judgment again. This repeats until the lightning strikes (black) or only one player remains.
+- Turn over the top card of the draw pile:
+  - **An Attack (2–10 ♠)**: target loses 3 lives. Lightning card goes to discard. Done.
+  - **Anything else**: the 8♦ card is placed in the **next alive player's hand** (counting from the target). On their turn, they must eventually play it, turning over another card. This repeats until the lightning strikes or only one player remains.
 
 ---
 

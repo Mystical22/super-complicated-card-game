@@ -248,5 +248,6 @@ class Art:
 
     def svg(self):
         return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 270">'
-                f'<defs>{"".join(self.defs)}</defs><path d="M0 0H300V270H0Z" fill="{self.bg}"/>'
+                f'<defs>{"".join(self.defs)}</defs>'
+                + (f'<path d="M0 0H300V270H0Z" fill="{self.bg}"/>' if self.bg else "") +
                 f'<g stroke-linecap="round" stroke-linejoin="round">{"".join(self.out)}</g></svg>')

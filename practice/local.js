@@ -15,7 +15,7 @@ window.LOCAL = (() => {
     changed = Date.now();
     const game = JSON.parse(occgEngine.view());
     if (local.timer && game.phase !== "finished") game.secondsLeft = game.timeLimit;
-    listener({ code: "", you: 1, host: 1, timer: local.timer, maxPlayers: 5, members: [], game });
+    listener({ code: "", you: 1, host: 1, timer: local.timer, maxPlayers: 6, members: [], game });
   }
 
   setInterval(() => {

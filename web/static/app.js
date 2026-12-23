@@ -197,6 +197,7 @@ function update(next) {
   online = true;
   const g = view.game;
   hurt = new Map();
+  let flipped = false;
   // "Play again" can go straight from one game to the next.
   if (g && before && (before.phase === "finished" && g.phase !== "finished")) before = null;
   if (g) {
@@ -222,7 +223,10 @@ function update(next) {
         if (old && p.lives > old.lives) hurt.set(p.id, "healed");
       }
       const seen = before.log.length ? before.log[0].n : 0;
-      if (g.judgment && g.log.length && g.log[0].n > seen) showJudgment(g.judgment);
+      if (g.judgment && g.log.length && g.log[0].n > seen) {
+        showJudgment(g.judgment);
+        flipped = true;
+      }
     }
     // Keep the picked card only while it's still in the same place.
     if (selected && (!g.hand[selected.index] || g.hand[selected.index].card !== selected.code)) selected = null;
@@ -234,8 +238,9 @@ function update(next) {
   render();
   // Reloading the page shouldn't deal the cards again, only a new game should.
   if (g && !stale && (before || (g.round === 1 && g.log.length === 1))) Motion.run(before, g, was, view.you, dropped);
-  if ([...hurt.values()].includes("hurt")) Sound.play("hit");
-  else if (hurt.size) Sound.play("heal");
+  // A coin or a flipped card has to land before anyone hears what it did.
+  const outcome = [...hurt.values()].includes("hurt") ? "hit" : hurt.size ? "heal" : null;
+  if (outcome) setTimeout(() => Sound.play(outcome), flipped ? 1500 : 0);
   hurt = new Map();
   planAutoPass();
 }
@@ -251,14 +256,25 @@ function planAutoPass() {
   autoTimer = setTimeout(() => send({ do: "pass" }), 700 + Math.random() * 1300);
 }
 
+const OUTCOMES = {
+  "Silencer": ["Heads: silenced!", "Tails: no effect."],
+  "Double Agent": ["Heads: hand revealed!", "Tails: no effect."],
+  "50/50": ["Heads: attack blocked!", "Tails: the attack lands."],
+  "Summon Lightning": ["An Attack: it strikes!", "Not an Attack: it moves on."],
+};
+
+// Silencer, Double Agent and 50/50 toss a coin. Lightning turns over a card.
 function showJudgment(j) {
   const old = document.querySelector(".judgment");
   if (old) old.remove();
   const box = h("div", { class: "judgment", role: "status" },
-    h("p", { class: "judge-title" }, `${j.reason} judgment`),
-    h("div", { class: "flipper" }, cardFace(j.card), h("div", { class: "card back" })),
-    h("p", { class: "judge-result" }, h("i", { class: "dot " + (isPink(j.card) ? "pink" : "blue") }), j.passed ? "Blue: it lands!" : "Pink: it misses."));
+    h("p", { class: "judge-title" }, j.reason),
+    j.card
+      ? h("div", { class: "flipper" }, cardFace(j.card), h("div", { class: "card back" }))
+      : h("div", { class: "toss" }, h("div", { class: "coin " + (j.passed ? "heads" : "tails") }, art("coin-heads"), art("coin-tails"))),
+    h("p", { class: "judge-result" }, (OUTCOMES[j.reason] || ["It works!", "No effect."])[j.passed ? 0 : 1]));
   document.body.append(box);
+  if (!j.card) Sound.play("toss");
   setTimeout(() => box.remove(), 2600);
 }
 
@@ -347,7 +363,7 @@ function home() {
     h("img", { class: "logo", src: "occg.png", alt: "OCCG" }),
     h("div", { class: "fan", "aria-hidden": "true" }, ["QH", "2D", "AD"].map((c) => cardFace(c))),
     h("h1", {}, "Super Complicated Card Game"),
-    h("p", { class: "tagline" }, "Every card does something different. Outlast everyone else. 2 to 5 players."),
+    h("p", { class: "tagline" }, "Every card does something different. Outlast everyone else. 2 to 6 players."),
     h("form", { class: "panel", onsubmit: joinIt },
       nameField,
       invited
@@ -373,7 +389,7 @@ function practiceHome() {
       h("label", { class: "field" }, "Your name",
         h("input", { type: "text", id: "name", maxlength: 16, autocomplete: "nickname", value: draft.name, "data-key": "name", oninput: (e) => { draft.name = e.target.value; } })),
       h("fieldset", { class: "pick" }, h("legend", {}, "Opponents"),
-        [1, 2, 3, 4].map((n) => button(String(n), n === bots ? "main" : "", () => { draft.bots = n; LOCAL.bots = n; render(); }, { "aria-pressed": String(n === bots) }))),
+        [1, 2, 3, 4, 5].map((n) => button(String(n), n === bots ? "main" : "", () => { draft.bots = n; LOCAL.bots = n; render(); }, { "aria-pressed": String(n === bots) }))),
       h("label", { class: "check" }, h("input", { type: "checkbox", id: "timed", checked: LOCAL.timer, "data-key": "timed", onchange: (e) => { LOCAL.timer = e.target.checked; } }), "Turn timer (75 seconds a turn, 30 to respond)"),
       h("button", { class: "btn main", type: "submit" }, "Deal me in"),
       notice && h("p", { class: "notice", role: "alert" }, notice)),
@@ -589,7 +605,7 @@ function actionPanel(g, mine, pick) {
   const pass = (label) => h("div", { class: "row" }, button(label, "main", () => send({ do: "pass" })));
   const answers = g.hand.filter((c) => c.solo).length;
   if (p.kind === "attack") {
-    const luck = mine.equips.includes("AC") ? "Flip for 50/50" : `Take ${p.damage} damage`;
+    const luck = mine.equips.includes("AC") ? "Flip the coin" : `Take ${p.damage} damage`;
     return box("danger", h("p", {}, h("b", {}, p.source === view.you ? "Your Chaos hits you too. " : "You're under attack! "),
       answers ? "Answer with a highlighted card, or take the hit." : "You have nothing that can stop this."), pass(luck));
   }
@@ -619,7 +635,7 @@ function handRow(g, mine) {
       const on = selected && selected.index === index;
       return cardFace(c.card, {
         key: `card${index}`, pressed: on,
-        cls: [usable && "usable", choosing && !usable && "idle", on && "picked", isNew(c.card) && "fresh", index === gone && "aloft"].filter(Boolean).join(" "),
+        cls: [usable && "usable", choosing ? !usable && "idle" : "resting", on && "picked", isNew(c.card) && "fresh", index === gone && "aloft"].filter(Boolean).join(" "),
         onclick: () => {
           selected = on ? null : { code: c.card, index };
           Sound.play(on ? "back" : "pick");
@@ -679,8 +695,8 @@ function openRules() {
       h("li", {}, h("strong", {}, "Play. "), "Tap a card, or drag it onto a player, the table or the discard pile. Take turns playing a card, discarding one, or passing. You can attack once per round. The round ends when everyone passes in a row."),
       h("li", {}, h("strong", {}, "Discard. "), "Discard down to your number of lives. A new player opens the next round.")),
     h("p", {}, h("strong", {}, "Answering cards. "), "When someone plays a card other than an attack, a Joker or lightning, everyone else can answer with Say No or Reversify before it takes effect."),
-    h("p", {}, h("strong", {}, "Judgment. "), "Some cards flip the top card of the deck. Blue means it works. Pink means it doesn't."),
-    h("p", { class: "legend" }, h("strong", {}, "The two dots. "), "The first is the kind of card: ", h("i", { class: "dot green" }), " basic or ", h("i", { class: "dot yellow" }), " special. The second is its judgment colour: ", h("i", { class: "dot blue" }), " for \u2660\uFE0E and \u2663\uFE0E, ", h("i", { class: "dot pink" }), " for \u2665\uFE0E and \u2666\uFE0E."),
+    h("p", {}, h("strong", {}, "Coin flips. "), "Silencer, Double Agent and 50/50 flip a coin. Heads means it works. Tails means it doesn't. Summon Lightning turns over the top card of the deck instead, and only strikes if it's an Attack."),
+    h("p", { class: "legend" }, h("strong", {}, "The two dots. "), "The first is the kind of card: ", h("i", { class: "dot green" }), " basic or ", h("i", { class: "dot yellow" }), " special. The second is its suit colour: ", h("i", { class: "dot blue" }), " for \u2660\uFE0E and \u2663\uFE0E, ", h("i", { class: "dot pink" }), " for \u2665\uFE0E and \u2666\uFE0E."),
     ...group("Basics", [line("2S", "2–10♠\uFE0E"), line("2H", "2–5♥\uFE0E"), line("6H", "6–10♥\uFE0E")]),
     ...group("Face cards, any suit", [line("JS", "J"), line("QS", "Q"), line("KS", "K")]),
     ...group("Equips: they stay in front of you", ["AS", "AH", "AC", "AD"].map((c) => line(c))),

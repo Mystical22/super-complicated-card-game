@@ -23,6 +23,7 @@ let files =
     ("/motion.js", static_dir, "motion.js", "text/javascript; charset=utf-8");
     ("/drag.js", static_dir, "drag.js", "text/javascript; charset=utf-8");
     ("/style.css", static_dir, "style.css", "text/css; charset=utf-8");
+    ("/wood.svg", static_dir, "wood.svg", "image/svg+xml");
     ("/display.woff2", static_dir, "display.woff2", "font/woff2");
     ("/text.woff2", static_dir, "text.woff2", "font/woff2");
     ("/text-bold.woff2", static_dir, "text-bold.woff2", "font/woff2");
@@ -31,10 +32,12 @@ let files =
     ("/emptyheart.png", assets_dir, "emptyheart.png", "image/png");
   ]
   @ List.map
-      (fun card ->
-        let name = Cs_3110_project.Session.code_of_card card ^ ".svg" in
+      (fun drawing ->
+        let name = drawing ^ ".svg" in
         ("/art/" ^ name, Filename.concat static_dir "art", name, "image/svg+xml"))
-      Cs_3110_project.Deck.full_deck
+      ("coin-heads" :: "coin-tails"
+      :: List.map Cs_3110_project.Session.code_of_card
+           Cs_3110_project.Deck.full_deck)
 
 let base_headers =
   [

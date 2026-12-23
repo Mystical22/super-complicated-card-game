@@ -192,7 +192,7 @@ let game ~me ~connected ~seconds_left (s : Session.t) : Yojson.Safe.t =
             `Assoc
               [
                 ("reason", `String j.reason);
-                ("card", card j.flipped);
+                ("card", opt card j.flipped);
                 ("passed", `Bool j.passed);
               ])
           g.last_judgment );

@@ -18,7 +18,7 @@ art = {f.stem: "data:image/svg+xml;base64," + base64.b64encode(f.read_bytes()).d
 pathlib.Path(sys.argv[1], "art.js").write_text("window.ART = " + json.dumps(art, indent=0) + ";\n")
 PY
 sed -e 's#<title>.*</title>#<title>Super Complicated Card Game</title>\
-  <meta name="claude:search" content="A playable card game table where every card has a different power. You play against one to four computer opponents, attacking, blocking, healing and stealing until one player is left. Hand-drawn style cards in muted colours on green felt; similar to Bang or Uno with special cards.">#' \
+  <meta name="claude:search" content="A playable card game table where every card has a different power. You play against one to five computer opponents, attacking, blocking, healing and stealing until one player is left. Hand-drawn style cards in muted colours on a wooden table; similar to Bang or Uno with special cards.">#' \
   -e 's#<script src="cards.js">#<script src="art.js"></script>\
   <script src="engine.js"></script>\
   <script src="local.js"></script>\

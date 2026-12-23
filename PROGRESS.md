@@ -3,7 +3,8 @@
 ## 2026-12-22 (Isabella, with Claude)
 
 - Finished the remaining cards: Life Lock (5♣), Silencer (6♦), Double Agent (7♦), Summon Lightning (8♦)
-- Added judgment (flip the top card); 50/50 now uses it instead of a coin toss
+- Silencer, Double Agent and 50/50 flip a coin (`State.flip_coin`); lightning strikes only if the next card is an Attack (`State.flip_for_attack`)
+- Up to 6 players, with one deck for every three
 - Reduction now hits one target, and Reduction, Draw 2 and Garbage Disposal open a Say No window, as in RULES.md
 - Fixed the attack limit, which reset every turn instead of every round
 - Fixed cards being duplicated by Two to Max, Jokers, equips, Steal/Break on an Ace in hand, and Diplomacy with 3+ players
@@ -17,6 +18,7 @@
 - Swapped two Aces to match the original drawings and rules: A♣ is 50/50, A♦ is Unblockable
 - Added bots (`Bot`) and a practice page that runs the engine in the browser (`practice/`)
 - Players sit around an oval table, clockwise from you, with faces from the card art
+- Cream and wood look (`web/static/wood.svg`, drawn by `art/draw_cards.py`), a halo on whoever's turn it is, and your hand greys out when you can't play
 - Turn timer is now a bar; cards fly, flip and deal (`motion.js`, modelled on react-poker), can be dragged (`drag.js`), and make sounds (`sound.js`)
 - Added the web version (`web/`), a Dockerfile and a Render blueprint
 

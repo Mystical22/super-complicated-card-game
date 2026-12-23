@@ -57,7 +57,7 @@ type pending_sayno = {
 
 type judgment = {
   reason : string;
-  flipped : Types.card;
+  flipped : Types.card option;  (** [None] for a coin flip *)
   passed : bool;
 }
 
@@ -111,8 +111,12 @@ val change_lives : int -> int -> t -> t
 
 val break_lock : int -> int -> t -> t
 
-val judge : string -> t -> bool * t
-(** Flips the top card. [true] when it is black (the judgment passes). *)
+val flip_coin : string -> t -> bool * t
+(** An even chance, used by Silencer, Double Agent and 50/50. *)
+
+val flip_for_attack : string -> t -> bool * t
+(** Turns over the top card. [true] when it is an Attack card; used by Summon
+    Lightning. *)
 
 val onto_discard : Types.card -> t -> t
 val apply_card : int -> Types.card -> t -> t

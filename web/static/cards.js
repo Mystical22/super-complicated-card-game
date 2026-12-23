@@ -17,15 +17,15 @@ const CARDS = (() => {
     "3D": c("Reversify", "Answer: cancel a card and take it.", "Play it as an answer to cancel another player's card and take that card into your hand. It doesn't work on attacks, Jokers or lightning."),
     "4D": c("Diplomacy", "Swap cards, +1 life each.", "Anyone can join by playing a card. Everyone who takes part gains 1 life, and the cards played are passed around the group."),
     "5D": c("Draw 2", "Draw 2 cards."),
-    "6D": c("Silencer", "Flip: blue mutes a player.", "Flip a card. If it's blue, your target can't play any cards for the rest of the round."),
-    "7D": c("Double Agent", "Flip: blue shows you a hand.", "Flip a card. If it's blue, your target shows you their whole hand."),
-    "8D": c("Summon Lightning", "Flip: blue costs them 3 lives.", "Flip a card. If it's blue, your target loses 3 lives. If it's pink, the lightning card moves to the player after them. It can't be cancelled."),
+    "6D": c("Silencer", "Coin flip: mute a player.", "Flip a coin. On heads, your target can't play any cards for the rest of the round."),
+    "7D": c("Double Agent", "Coin flip: see a hand.", "Flip a coin. On heads, your target shows you their whole hand."),
+    "8D": c("Summon Lightning", "Flip an Attack: they lose 3.", "Turn over the top card of the deck. If it's an Attack, your target loses 3 lives. If not, the lightning card moves to the player after them. It can't be cancelled."),
     "9D": c("Obtain Attacker", "Answer: lose 1 life, take their attack.", "Play it when you're attacked. You lose 1 life, but the attacking card goes into your hand. It works even if the attack can't be blocked."),
     "10D": c("Sacrifice", "Lose 3 lives. +1 max life.", "Lose 3 lives, and your maximum lives go up by 1."),
     AS: c("Unlimited Attack", "Equip: attack without limit.", "Equip. The limit of one attack per round no longer applies to you."),
     AH: c("Block/Heal Reverse", "Equip: Blocks heal, Heals block.", "Equip. You can use Blocks as Heals and Heals as Blocks."),
     AD: c("Unblockable", "Equip: attacks can't be blocked.", "Equip. Nobody can block your attacks."),
-    AC: c("50/50", "Equip: a pink flip stops a hit.", "Equip. When you take an attack, flip a card. If it's pink, the attack is stopped."),
+    AC: c("50/50", "Equip: coin flip stops a hit.", "Equip. When you take an attack, flip a coin. On heads, the attack is stopped."),
     BJ: c("Devil", "Everyone loses 1 life.", "Every player loses 1 life, including you. It can't be cancelled."),
     RJ: c("Angel", "Everyone gains 1 life.", "Every player gains 1 life. It can't be cancelled."),
   };
@@ -48,8 +48,8 @@ const CARDS = (() => {
 
 const SUITS = { H: "♥\uFE0E", D: "♦\uFE0E", C: "♣\uFE0E", S: "♠\uFE0E" };
 const isJoker = (code) => code === "BJ" || code === "RJ";
-// The two dots on every card: green basics or yellow specials, then the
-// judgment colour. Blue flips pass, pink flips fail.
+// The two dots on every card: green basics or yellow specials, then blue
+// for black suits or pink for red ones.
 const isPink = (code) => code === "RJ" || /[HD]$/.test(code);
 const isBasic = (code) => /^\d+[SH]$/.test(code);
 const rankOf = (code) => (isJoker(code) ? "Joker" : code.slice(0, -1));

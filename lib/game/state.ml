@@ -1,6 +1,6 @@
 open Types
 
-let max_players = 5
+let max_players = 6
 
 type status =
   | Waiting (* waiting for more players/setup *)
@@ -78,8 +78,8 @@ type pending_sayno = {
 (* The most recent judgment flip, kept so clients can show it. *)
 type judgment = {
   reason : string;
-  flipped : Types.card;
-  passed : bool; (* black = passed *)
+  flipped : Types.card option; (* None for a coin flip *)
+  passed : bool; (* heads, or an Attack card *)
 }
 
 type t = {
@@ -323,19 +323,28 @@ let break_lock (a : int) (b : int) (s : t) : t =
 
 (* ── Judgment ── *)
 
-(* Flips the top card of the deck onto the discard pile. Black passes. *)
-let judge (reason : string) (s : t) : bool * t =
+(* Heads (true) means the card works. *)
+let flip_coin (reason : string) (s : t) : bool * t =
+  let passed = Random.bool () in
+  (passed, { s with last_judgment = Some { reason; flipped = None; passed } })
+
+(* Turns the top card of the deck over onto the discard pile. *)
+let flip_for_attack (reason : string) (s : t) : bool * t =
   let s = reshuffle_if_empty s in
   match s.deck with
-  | [] -> (false, note "No cards left to judge with." s)
-  | flipped :: rest ->
-      let passed = flipped.color = Black in
+  | [] -> (false, note "No cards left to flip." s)
+  | card :: rest ->
+      let passed =
+        match (card.rank, card.suit) with
+        | Num _, Spades -> true
+        | _ -> false
+      in
       ( passed,
         {
           s with
           deck = rest;
-          discard = flipped :: s.discard;
-          last_judgment = Some { reason; flipped; passed };
+          discard = card :: s.discard;
+          last_judgment = Some { reason; flipped = Some card; passed };
         } )
 
 let apply_card (actor_id : int) (c : Types.card) (s : t) : t =
@@ -563,17 +572,17 @@ let resolve_sayno (s : t) : t =
                  (Printf.sprintf "Player %d and Player %d are now life-locked."
                     src target_id)
         | Silencer target_id ->
-            let hit, s = judge "Silencer" s in
+            let hit, s = flip_coin "Silencer" s in
             if hit then
               { s with silenced = target_id :: s.silenced }
               |> note
                    (Printf.sprintf
-                      "Blue! Player %d can't play cards for the rest of the \
+                      "Heads! Player %d can't play cards for the rest of the \
                        round."
                       target_id)
-            else note "Pink. The Silencer has no effect." s
+            else note "Tails. The Silencer has no effect." s
         | DoubleAgent target_id -> (
-            let hit, s = judge "Double Agent" s in
+            let hit, s = flip_coin "Double Agent" s in
             match find_player target_id s with
             | Some target when hit ->
                 {
@@ -582,9 +591,9 @@ let resolve_sayno (s : t) : t =
                 }
                 |> note
                      (Printf.sprintf
-                        "Blue! Player %d reveals their hand to Player %d."
+                        "Heads! Player %d reveals their hand to Player %d."
                         target_id src)
-            | _ -> note "Pink. The Double Agent learns nothing." s)
+            | _ -> note "Tails. The Double Agent learns nothing." s)
       in
       check_game_over s
 

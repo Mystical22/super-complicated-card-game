@@ -277,7 +277,7 @@ let resolve (actor_id : int) (action : Turn.t) (target_id : int option)
                reshuffle could deal it back into the deck *)
             let hit, s' =
               State.map_player actor_id (Player.remove_from_hand c) s
-              |> State.judge "Summon Lightning"
+              |> State.flip_for_attack "Summon Lightning"
             in
             let msg =
               Printf.sprintf "Player %d summoned lightning on player %d!"
@@ -288,7 +288,7 @@ let resolve (actor_id : int) (action : Turn.t) (target_id : int option)
                 ( State.onto_discard c s'
                   |> State.change_lives tid (-3)
                   |> State.note
-                       (Printf.sprintf "Blue! Player %d is struck for 3 lives."
+                       (Printf.sprintf "An Attack! Player %d is struck for 3 lives."
                           tid),
                   msg )
             else
@@ -305,7 +305,7 @@ let resolve (actor_id : int) (action : Turn.t) (target_id : int option)
                 ( State.update_player (Player.force_add c next) s'
                   |> State.note
                        (Printf.sprintf
-                          "Pink. The lightning misses and passes to Player %d."
+                          "Not an Attack. The lightning passes to Player %d."
                           next.Player.id),
                   msg )
         | Special DeadMansGamble ->
@@ -544,14 +544,14 @@ let resolve (actor_id : int) (action : Turn.t) (target_id : int option)
             | Turn.Pass ->
                 let* target_p = get_player actor_id in
                 let has_50_50 = Player.has_equip Random50 target_p in
-                let took_hit, s =
-                  if has_50_50 then State.judge "50/50" s else (true, s)
+                let dodged, s =
+                  if has_50_50 then State.flip_coin "50/50" s else (false, s)
                 in
-                if not took_hit then
+                if dodged then
                   Ok
                     ( State.clear_pending s,
                       Printf.sprintf
-                        "Player %d's 50/50 flipped pink. The attack was blocked!"
+                        "Heads! Player %d's 50/50 blocked the attack."
                         actor_id )
                 else
                   let s' =

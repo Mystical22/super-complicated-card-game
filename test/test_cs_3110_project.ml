@@ -332,9 +332,9 @@ let tests =
                  with
                  | Ok s' -> s'
                  | Error _ -> acc)
-               (State.make ()) [ 1; 2; 3; 4; 5 ]
+               (State.make ()) [ 1; 2; 3; 4; 5; 6 ]
            in
-           match State.add_player (Player.make_player 6 "Eve") s with
+           match State.add_player (Player.make_player 7 "Eve") s with
            | Error _ -> ()
            | Ok _ -> assert_failure "expected Error (full)" );
          ( "start game deals 7 cards to each player" >:: fun _ ->

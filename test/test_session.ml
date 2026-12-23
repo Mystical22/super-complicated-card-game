@@ -21,7 +21,7 @@ let equip id e = set_player id (Player.add_equip e)
 let deck codes (t : Session.t) = { t with game = { t.game with deck = cards codes } }
 
 let game n =
-  let names = [ (1, "Ann"); (2, "Bob"); (3, "Cal"); (4, "Dee"); (5, "Eve") ] in
+  let names = [ (1, "Ann"); (2, "Bob"); (3, "Cal"); (4, "Dee"); (5, "Eve"); (6, "Fay") ] in
   let t = Session.start (List.filteri (fun i _ -> i < n) names) in
   List.fold_left (fun t (id, _) -> hand id [] t) t
     (List.filteri (fun i _ -> i < n) names)
@@ -35,6 +35,15 @@ let refuse id cmd t =
   match Session.act id cmd t with
   | Ok _ -> assert_failure "expected this to be refused"
   | Error _ -> ()
+
+(* Rig the next coin flip. *)
+let coin heads t =
+  let rec seed i =
+    Random.init i;
+    if Random.bool () = heads then i else seed (i + 1)
+  in
+  Random.init (seed 1);
+  t
 
 let play ?on c = Session.Play (card c, on)
 let pass = Session.Pass
@@ -83,49 +92,49 @@ let t name f = name >:: fun _ -> f ()
 
 let card_tests =
   [
-    t "Silencer: black silences until the round ends" (fun () ->
-        let g = game 2 |> hand 1 [ "6D" ] |> hand 2 [ "2H"; "2S" ] |> deck [ "KS"; "2C" ] in
-        let g = g |> act 1 (play "6D" ~on:2) |> act 2 pass in
+    t "Silencer: heads silences until the round ends" (fun () ->
+        let g = game 2 |> hand 1 [ "6D" ] |> hand 2 [ "2H"; "2S" ] in
+        let g = g |> act 1 (play "6D" ~on:2) |> coin true |> act 2 pass in
         assert_equal [ 2 ] g.game.silenced;
         refuse 2 (play "2S" ~on:1) g;
         let g = g |> act 2 (Discard (card "2S")) in
         let g = g |> act 1 pass |> act 2 pass in
         let g = g |> act 1 Ready |> act 2 Ready in
         assert_equal [] g.game.silenced);
-    t "Silencer: red does nothing" (fun () ->
-        let g = game 2 |> hand 1 [ "6D" ] |> deck [ "KH" ] in
-        let g = g |> act 1 (play "6D" ~on:2) |> act 2 pass in
+    t "Silencer: tails does nothing" (fun () ->
+        let g = game 2 |> hand 1 [ "6D" ] in
+        let g = g |> act 1 (play "6D" ~on:2) |> coin false |> act 2 pass in
         assert_equal [] g.game.silenced);
     t "Silenced players can't block either" (fun () ->
-        let g = game 3 |> hand 1 [ "6D" ] |> hand 2 [ "2H" ] |> hand 3 [ "4S" ] |> deck [ "KS" ] in
-        let g = g |> act 1 (play "6D" ~on:2) |> act 2 pass |> act 3 pass in
+        let g = game 3 |> hand 1 [ "6D" ] |> hand 2 [ "2H" ] |> hand 3 [ "4S" ] in
+        let g = g |> act 1 (play "6D" ~on:2) |> act 2 pass |> coin true |> act 3 pass in
         let g = g |> act 2 pass |> act 3 (play "4S" ~on:2) in
         refuse 2 (play "2H") g;
         lives_are [ (2, 6) ] (act 2 pass g));
-    t "Say No stops the Silencer before the judgment" (fun () ->
-        let g = game 2 |> hand 1 [ "6D" ] |> hand 2 [ "2D" ] |> deck [ "KS" ] in
+    t "Say No stops the Silencer before the coin flip" (fun () ->
+        let g = game 2 |> hand 1 [ "6D" ] |> hand 2 [ "2D" ] in
         let g = g |> act 1 (play "6D" ~on:2) |> act 2 (play "2D") in
         assert_equal [] g.game.silenced;
-        assert_equal 1 (List.length g.game.deck));
-    t "Double Agent: black reveals the hand" (fun () ->
-        let g = game 2 |> hand 1 [ "7D" ] |> hand 2 [ "2H"; "9S" ] |> deck [ "3C" ] in
-        let g = g |> act 1 (play "7D" ~on:2) |> act 2 pass in
+        assert_equal None g.game.last_judgment);
+    t "Double Agent: heads reveals the hand" (fun () ->
+        let g = game 2 |> hand 1 [ "7D" ] |> hand 2 [ "2H"; "9S" ] in
+        let g = g |> act 1 (play "7D" ~on:2) |> coin true |> act 2 pass in
         assert_equal [ (1, 2, cards [ "2H"; "9S" ]) ] g.game.reveals);
-    t "Double Agent: red reveals nothing" (fun () ->
-        let g = game 2 |> hand 1 [ "7D" ] |> hand 2 [ "2H" ] |> deck [ "3H" ] in
-        let g = g |> act 1 (play "7D" ~on:2) |> act 2 pass in
+    t "Double Agent: tails reveals nothing" (fun () ->
+        let g = game 2 |> hand 1 [ "7D" ] |> hand 2 [ "2H" ] in
+        let g = g |> act 1 (play "7D" ~on:2) |> coin false |> act 2 pass in
         assert_equal [] g.game.reveals);
-    t "Lightning: black costs 3 lives with no Say No window" (fun () ->
+    t "Lightning: an Attack card costs 3 lives with no Say No window" (fun () ->
         let g = game 2 |> hand 1 [ "8D" ] |> hand 2 [ "2D" ] |> deck [ "3S" ] in
         let g = act 1 (play "8D" ~on:2) g in
         lives_are [ (1, 7); (2, 4) ] g;
         waiting [ 2 ] g);
-    t "Lightning: red passes the card to the player after the target" (fun () ->
-        let g = game 3 |> hand 1 [ "8D" ] |> deck [ "3H" ] in
+    t "Lightning: any other card passes the card to the player after the target" (fun () ->
+        let g = game 3 |> hand 1 [ "8D" ] |> deck [ "KS" ] in
         let g = act 1 (play "8D" ~on:2) g in
         lives_are [ (2, 7) ] g;
         hand_is 3 [ "8D" ] g;
-        assert_equal (cards [ "3H" ]) g.game.discard);
+        assert_equal (cards [ "KS" ]) g.game.discard);
     t "Life Lock shares damage and healing" (fun () ->
         let g = game 3 |> hand 1 [ "5C"; "6H" ] |> hand 3 [ "4S" ] |> lives 1 5 |> lives 2 5 in
         let g = g |> act 1 (play "5C" ~on:2) |> act 2 pass |> act 3 pass in
@@ -155,12 +164,12 @@ let card_tests =
         hand_is 2 [ "4S"; "2H"; "9H" ] g;
         hand_is 3 [ "QC" ] g;
         assert_equal [] (player 2 g).equips);
-    t "50/50 blocks on a red judgment" (fun () ->
-        let g = game 2 |> hand 1 [ "4S" ] |> equip 2 Types.Random50 |> deck [ "3H" ] in
-        lives_are [ (2, 7) ] (g |> act 1 (play "4S" ~on:2) |> act 2 pass));
-    t "50/50 lets a black judgment through" (fun () ->
-        let g = game 2 |> hand 1 [ "4S" ] |> equip 2 Types.Random50 |> deck [ "3C" ] in
-        lives_are [ (2, 6) ] (g |> act 1 (play "4S" ~on:2) |> act 2 pass));
+    t "50/50 blocks on heads" (fun () ->
+        let g = game 2 |> hand 1 [ "4S" ] |> equip 2 Types.Random50 in
+        lives_are [ (2, 7) ] (g |> act 1 (play "4S" ~on:2) |> coin true |> act 2 pass));
+    t "50/50 does nothing on tails" (fun () ->
+        let g = game 2 |> hand 1 [ "4S" ] |> equip 2 Types.Random50 in
+        lives_are [ (2, 6) ] (g |> act 1 (play "4S" ~on:2) |> coin false |> act 2 pass));
     t "Garbage Disposal can be stopped by Say No" (fun () ->
         let g = game 2 |> hand 1 [ "4C" ] |> hand 2 [ "2D" ] in
         let g = { g with game = State.onto_discard (card "KS") g.game } in
@@ -292,6 +301,15 @@ let round_tests =
         assert_equal ~printer:Fun.id
           "Ann attacked Bob! Bob must block or pass."
           (snd (List.hd g.log)));
+    t "One deck for every three players" (fun () ->
+        List.iter
+          (fun (players, decks) ->
+            assert_equal ~printer:string_of_int (54 * decks)
+              (List.length
+                 (census
+                    (Session.start
+                       (List.init players (fun i -> (i + 1, "P")))))))
+          [ (2, 1); (3, 1); (4, 2); (5, 2); (6, 2) ]);
     t "Card codes round-trip" (fun () ->
         List.iter
           (fun c ->
@@ -321,7 +339,7 @@ let random_command id (t : Session.t) =
 
 let simulate seed =
   Random.init seed;
-  let n = 2 + (seed mod 4) in
+  let n = 2 + (seed mod 5) in
   let start = Session.start (List.init n (fun i -> (i + 1, Printf.sprintf "P%d" i))) in
   let everything = census start in
   let rec go steps misses (t : Session.t) =
@@ -355,7 +373,7 @@ let bot_games =
   t "500 games between bots finish with only legal moves" (fun () ->
       for seed = 1 to 500 do
         Random.init seed;
-        let n = 2 + (seed mod 4) in
+        let n = 2 + (seed mod 5) in
         let start =
           Session.start (List.init n (fun i -> (i + 1, Printf.sprintf "P%d" i)))
         in

@@ -10,9 +10,9 @@ let worth (c : card) : int =
   | Special s -> (
       match s with
       | SayNo | Reversify | HealOrDoubleAttack -> 8
-      | ObtainAttacker | Steal | SummonLightning -> 6
+      | ObtainAttacker | Steal -> 6
       | Break | ArrowStorm | Draw2 | Diplomacy | RedJoker -> 5
-      | DeadMansGamble | Silencer | Reduction | GarbageDisposal -> 4
+      | SummonLightning | DeadMansGamble | Silencer | Reduction | GarbageDisposal -> 4
       | Chaos | BlackJoker | DoubleAgent | LifeLock -> 3
       | TwoToMax | Sacrifice -> 2)
 
@@ -42,7 +42,8 @@ let appeal (me : Player.t) (s : Session.t) (c : card) : int =
       | HealOrDoubleAttack -> if duel then 10 else 7
       | DeadMansGamble -> if hurt then 7 else 0
       | RedJoker | Diplomacy -> if hurt && not duel then 7 else 0
-      | Steal | SummonLightning | ArrowStorm | TwoToMax -> 7
+      | Steal | ArrowStorm | TwoToMax -> 7
+      | SummonLightning -> 4
       | Break | Draw2 -> 5
       | Reduction | Silencer | DoubleAgent -> 4
       | Chaos | BlackJoker -> if me.lives > 3 then 4 else 0

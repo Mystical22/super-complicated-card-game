@@ -5,6 +5,7 @@ colour or a shape here, rerun, and only that card changes.
 """
 import math
 import pathlib
+import random
 from pen import *
 
 # Five panel colours, by what the card does, so a hand can be read at a glance.
@@ -745,9 +746,63 @@ def _(a):
     a.leaf(48, 250, -14, .8, FOREST), a.leaf(62, 252, 18, .7, FOREST), a.leaf(248, 250, 10, .8, FOREST), a.spark(258, 70), a.dot(46, 146), a.dashes((252, 160, 264, 164))
 
 
+# ---------------------------------------------------------------- the coin
+
+def coin_side(a, color, rim):
+    a.shape(oval(150, 135, 124), rim, 6)
+    a.shape(oval(150, 135, 100), color, 4)
+    for k in range(24):
+        c, s = math.cos(k*math.pi/12), math.sin(k*math.pi/12)
+        a.dashes((150+c*107, 135+s*107, 150+c*116, 135+s*116), w=3.4)
+
+
+@card("coin-heads", None)
+def _(a):
+    coin_side(a, YELLOW, "#d3a144")
+    for s in (-1, 1):
+        a.fill(oval(150+s*62, 152, 15, 10), PINK), a.fill(oval(150+s*36, 118, 10, 13), INK), a.fill(oval(150+s*36-3, 113, 3.4), WHITE)
+    a.shape("M112 148 C132 158 168 158 188 148 C186 200 114 200 112 148 Z", RED, 6, False)
+    a.spark(98, 76, 14, WHITE)
+
+
+@card("coin-tails", None)
+def _(a):
+    coin_side(a, STEEL, GREY)
+    for s in (-1, 1):
+        a.line(poly((150+s*48, 108), (150+s*24, 130), close=False), 8), a.line(poly((150+s*24, 108), (150+s*48, 130), close=False), 8)
+    a.line(smooth((114, 190), (132, 170), (150, 166), (168, 170), (186, 190), close=False), 7)
+    a.shape("M206 140 C196 156 196 170 207 172 C218 170 217 156 206 140 Z", BLUE, 4, False)
+
+
+# ---------------------------------------------------------------- the table
+
+def wood():
+    """Planks for the tabletop, 1200 x 600."""
+    rng = random.Random(4)
+    a = Art(None, 3)
+    line, grain = "#8d6040", "#a87650"
+    for row in range(8):
+        y, x = row * 75, -rng.randrange(40, 380)
+        while x < 1200:
+            w = rng.randrange(380, 640)
+            a.fill(poly((x, y), (x+w, y), (x+w, y+75), (x, y+75)), rng.choice(["#c69866", "#c0905f", "#cba06f", "#bc8b5a"]))
+            for _ in range(5):
+                gx, gy, gw = x + rng.randrange(20, w-150), y + rng.randrange(12, 64), rng.randrange(60, 210)
+                gw = min(gw, x + w - 16 - gx)
+                a.line(smooth((gx, gy), (gx+gw*.4, gy-3), (gx+gw, gy+1), close=False), 2.2, grain)
+            if rng.random() < .4:
+                kx, ky = x + rng.randrange(60, w-60), y + 38
+                a.fill(oval(kx, ky, 17, 9), grain), a.fill(oval(kx, ky, 8, 4), line)
+            a.line(poly((x+w, y), (x+w, y+75), close=False), 3.4, line)
+            x += w
+        a.line(poly((-10, y), (1210, y), close=False), 3.4, line)
+    return a.svg().replace("0 0 300 270", "0 0 1200 600")
+
+
 if __name__ == "__main__":
     out = pathlib.Path(__file__).resolve().parent.parent / "web/static/art"
     out.mkdir(parents=True, exist_ok=True)
     for code, svg in CARDS.items():
         (out / f"{code}.svg").write_text(svg)
-    print(len(CARDS), "cards,", sum(len(s) for s in CARDS.values()) // 1024, "KB")
+    (out.parent / "wood.svg").write_text(wood())
+    print(len(CARDS), "drawings,", sum(len(s) for s in CARDS.values()) // 1024, "KB")
